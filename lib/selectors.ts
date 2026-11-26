@@ -495,43 +495,6 @@ export interface FlavorProduction {
   small: number;
 }
 
-/**
- * Bottles produced within the period, split by bottle size.
- *
- * Derived entirely from PRODUCTION_LOG by reading each row's two size counts —
- * there is no precomputed summary to fall out of step with the rows (spec §48.2).
- */
-export function bottlesProducedBySize(range: DateRange): BottlesProduced {
-  let large = 0;
-  let small = 0;
-  for (const day of PRODUCTION_LOG) {
-    if (!isWithin(day.date, range)) continue;
-    for (const batch of day.batches) {
-      large += batch.large;
-      small += batch.small;
-    }
-  }
-  return { large, small, total: large + small };
-}
-
-/**
- * The same quantities grouped by flavor then size, biggest producer first.
- * Built from the batch rows, so a newly produced flavor appears automatically.
- */
-export function bottlesProducedByFlavor(range: DateRange): FlavorProduction[] {
-  const totals = new Map<string, FlavorProduction>();
-  for (const day of PRODUCTION_LOG) {
-    if (!isWithin(day.date, range)) continue;
-    for (const batch of day.batches) {
-      const entry = totals.get(batch.flavor) ?? { flavor: batch.flavor, large: 0, small: 0 };
-      entry.large += batch.large;
-      entry.small += batch.small;
-      totals.set(batch.flavor, entry);
-    }
-  }
-  return [...totals.values()].sort((a, b) => b.large + b.small - (a.large + a.small));
-}
-
 /** Empty bottles, lids and labels a production day consumed — each always the
  *  sum of its bottles produced, never a separate entry (spec §48.4). */
 export function dayConsumption(day: ProductionDay): {
