@@ -1,12 +1,17 @@
 import { baseApi } from "./baseApi";
-import type { RawMaterialDto } from "../../lib/api/types";
+import type { RawMaterialDto, RawMaterialPurpose } from "../../lib/api/types";
 
 export const rawMaterialsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    /** Materials staff can add to a batch by hand (the API leaves out fruit
-     *  and the packaging it derives from the bottle counts). */
-    getSelectableRawMaterials: build.query<RawMaterialDto[], void>({
-      query: () => "/raw-materials/selectable",
+    /** The materials a form may offer. The API filters by purpose: production
+     *  leaves out fruit and the packaging it derives from the bottle counts,
+     *  purchase lists what can be bought in. Each purpose is its own cache
+     *  entry, but they share one tag so a stock change refreshes them all. */
+    getSelectableRawMaterials: build.query<RawMaterialDto[], RawMaterialPurpose>({
+      query: (purpose) => ({
+        url: "/raw-materials/selectable",
+        params: { purpose },
+      }),
       providesTags: (result) => [
         { type: "RawMaterial", id: "SELECTABLE" },
         ...(result ?? []).map(({ id }) => ({

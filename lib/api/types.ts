@@ -15,9 +15,14 @@ export interface FlavorDto {
   name: string;
 }
 
-/** GET /raw-materials/selectable — materials staff may add to a batch by hand.
- *  Fruit, empty bottles, lids and labels are excluded by the API, since it
- *  derives those from the batch itself. */
+/** RawMaterialPurpose — which form a selectable list is for. Sent as the
+ *  `purpose` query parameter; ASP.NET binds enum names case-insensitively. */
+export type RawMaterialPurpose = "production" | "purchase" | "pulpExtraction";
+
+/** GET /raw-materials/selectable?purpose=… — the materials a form may offer.
+ *  For `production` the API leaves out fruit, empty bottles, lids and labels,
+ *  since it derives those from the batch itself; for `purchase` it lists what
+ *  can be bought in. */
 export interface RawMaterialDto {
   id: number;
   name: string;

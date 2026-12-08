@@ -28,7 +28,8 @@ import type {
   MaterialRowInput,
   ProductionRowInput,
 } from "../../lib/production";
-import type { RawMaterialDto, RawMaterialUnit } from "../../lib/api/types";
+import type { RawMaterialDto } from "../../lib/api/types";
+import { UNIT_LABEL } from "../../lib/rawMaterials";
 
 interface ProductionFormProps {
   onClose: () => void;
@@ -44,16 +45,6 @@ const emptyRow = (): ProductionRowInput => ({
   smallBottles: "",
   materials: [],
 });
-
-/** How each API unit reads beside a quantity. */
-const UNIT_LABEL: Record<RawMaterialUnit, string> = {
-  Kg: "kg",
-  G: "g",
-  L: "L",
-  Ml: "ml",
-  Pcs: "pcs",
-  Cylinder: "cylinders",
-};
 
 /* desktop columns shared by the heading row and every flavor row, so the
    headings sit exactly over their inputs; the last track is the remove button */
@@ -77,7 +68,7 @@ export default function ProductionForm({
   onSaved,
 }: ProductionFormProps) {
   const flavorsQuery = useGetFlavorsQuery();
-  const materialsQuery = useGetSelectableRawMaterialsQuery();
+  const materialsQuery = useGetSelectableRawMaterialsQuery("production");
   const [createProduction, { isLoading: saving }] = useCreateProductionMutation();
 
   const [rows, setRows] = useState<ProductionRowInput[]>([emptyRow()]);

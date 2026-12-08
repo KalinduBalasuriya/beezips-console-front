@@ -29,18 +29,6 @@ export const EXPENSE_CATEGORIES = [
 
 export const PAYMENT_METHODS = ["Cash", "Bank transfer", "Cheque"] as const;
 
-export const PURCHASE_CATEGORIES = [
-  "Glass bottles",
-  "Lids",
-  "Fruits",
-  "Sugar",
-  "Equipment",
-  "Gas",
-  "Other",
-] as const;
-
-export const PURCHASE_UNITS = ["pcs", "kg", "L"] as const;
-
 /* compile-time guard: these lists must stay in step with the domain types, so
    a rename in types.ts fails the build here rather than silently drifting */
 const _categories: readonly ExpenseCategory[] = EXPENSE_CATEGORIES;
@@ -270,12 +258,11 @@ export const purchaseSchema = z
     invoice: z.string().optional(),
     items: z
       .array(
+        /* the unit comes with the material (GET /raw-materials/selectable
+           ?purpose=purchase), so a line only says which, how much and at what price */
         z.object({
-          category: z.enum(PURCHASE_CATEGORIES, { message: "Choose a material category." }),
-          /* only meaningful for fruit lines; required conditionally below */
-          flavor: z.string().optional(),
+          rawMaterialId: selectedId("Choose a raw material."),
           quantity: positiveNumber("Enter the quantity."),
-          unit: z.enum(PURCHASE_UNITS, { message: "Choose a unit." }),
           unitPrice: positiveNumber("Enter the unit price."),
         }),
       )
@@ -283,29 +270,17 @@ export const purchaseSchema = z
     notes: z.string().optional(),
   })
   .superRefine((purchase, ctx) => {
-    const seen = new Set<string>();
+    /* the same material twice on one invoice would double-count its stock */
+    const seen = new Set<number>();
     purchase.items.forEach((item, index) => {
-      if (item.category === "Fruits" && !item.flavor?.trim()) {
+      if (seen.has(item.rawMaterialId)) {
         ctx.addIssue({
           code: "custom",
-          path: ["items", index, "flavor"],
-          message: "Choose which fruit this line is for.",
-        });
-        return;
-      }
-
-      /* the same material twice on one invoice would double-count its stock;
-         "Other" lines are exempt since they can be genuinely different items */
-      if (item.category === "Other") return;
-      const key = item.category === "Fruits" ? `Fruits__${item.flavor}` : item.category;
-      if (seen.has(key)) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["items", index, item.category === "Fruits" ? "flavor" : "category"],
+          path: ["items", index, "rawMaterialId"],
           message: "This material is already listed — combine the lines.",
         });
       }
-      seen.add(key);
+      seen.add(item.rawMaterialId);
     });
   });
 
