@@ -9,7 +9,10 @@ export const rawMaterialsApi = baseApi.injectEndpoints({
       query: () => "/raw-materials/selectable",
       providesTags: (result) => [
         { type: "RawMaterial", id: "SELECTABLE" },
-        ...(result ?? []).map(({ id }) => ({ type: "RawMaterial" as const, id })),
+        ...(result ?? []).map(({ id }) => ({
+          type: "RawMaterial" as const,
+          id,
+        })),
       ],
     }),
   }),

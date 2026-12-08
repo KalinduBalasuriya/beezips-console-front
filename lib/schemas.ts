@@ -258,30 +258,59 @@ export type IncomeInput = z.input<typeof incomeSchema>;
 
 /* ---------- Add purchase ---------- */
 
+/**
+ * One supplier invoice: the date, supplier and invoice number are shared, and
+ * each line is one material bought on it — so a single delivery of bottles,
+ * lids and sugar is recorded once rather than as three separate purchases.
+ */
 export const purchaseSchema = z
   .object({
     date: businessDate,
-    category: z.enum(PURCHASE_CATEGORIES, { message: "Choose a material category." }),
-    /* only meaningful for fruit purchases; required conditionally below */
-    flavor: z.string().optional(),
-    quantity: positiveNumber("Enter the quantity."),
-    unit: z.enum(PURCHASE_UNITS, { message: "Choose a unit." }),
-    unitPrice: positiveNumber("Enter the unit price."),
     supplier: requiredText("Enter the supplier."),
     invoice: z.string().optional(),
+    items: z
+      .array(
+        z.object({
+          category: z.enum(PURCHASE_CATEGORIES, { message: "Choose a material category." }),
+          /* only meaningful for fruit lines; required conditionally below */
+          flavor: z.string().optional(),
+          quantity: positiveNumber("Enter the quantity."),
+          unit: z.enum(PURCHASE_UNITS, { message: "Choose a unit." }),
+          unitPrice: positiveNumber("Enter the unit price."),
+        }),
+      )
+      .min(1, "Add at least one material."),
     notes: z.string().optional(),
   })
   .superRefine((purchase, ctx) => {
-    if (purchase.category === "Fruits" && !purchase.flavor?.trim()) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["flavor"],
-        message: "Choose which fruit this purchase is for.",
-      });
-    }
+    const seen = new Set<string>();
+    purchase.items.forEach((item, index) => {
+      if (item.category === "Fruits" && !item.flavor?.trim()) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["items", index, "flavor"],
+          message: "Choose which fruit this line is for.",
+        });
+        return;
+      }
+
+      /* the same material twice on one invoice would double-count its stock;
+         "Other" lines are exempt since they can be genuinely different items */
+      if (item.category === "Other") return;
+      const key = item.category === "Fruits" ? `Fruits__${item.flavor}` : item.category;
+      if (seen.has(key)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["items", index, item.category === "Fruits" ? "flavor" : "category"],
+          message: "This material is already listed — combine the lines.",
+        });
+      }
+      seen.add(key);
+    });
   });
 
 export type PurchaseInput = z.input<typeof purchaseSchema>;
+export type PurchaseItemInput = PurchaseInput["items"][number];
 
 /* ---------- Issue stock to a distributor ---------- */
 
