@@ -13,6 +13,7 @@ import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import PurchaseForm from "../modals/PurchaseForm";
 import ProductionForm from "../modals/ProductionForm";
+import PulpExtractionForm from "../modals/PulpExtractionForm";
 import IssueStockForm from "../modals/IssueStockForm";
 import ExpenseForm from "../modals/ExpenseForm";
 import IncomeForm from "../modals/IncomeForm";
@@ -91,6 +92,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <ProductionForm
             onClose={closeModal}
             onSaved={() => save("Production batch saved")}
+          />
+        )}
+        {modal === "pulpExtraction" && (
+          <PulpExtractionForm
+            onClose={closeModal}
+            onSaved={() => save("Pulp extraction saved")}
           />
         )}
         {modal === "issue" && (

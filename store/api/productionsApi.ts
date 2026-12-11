@@ -94,12 +94,9 @@ export const productionsApi = baseApi.injectEndpoints({
       CreateProductionRequest
     >({
       query: (body) => ({ url: "/productions", method: "POST", body }),
-      /* a production draws raw stock down, so anything listing productions or
-         stock levels is stale once it saves */
-      invalidatesTags: [
-        { type: "Production", id: "LIST" },
-        { type: "RawMaterial", id: "SELECTABLE" },
-      ],
+      /* the production list is stale once one saves. The selectable
+         raw-material lists hold no stock levels, so they are left alone. */
+      invalidatesTags: [{ type: "Production", id: "LIST" }],
     }),
   }),
 });

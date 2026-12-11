@@ -210,6 +210,7 @@ export interface StatusStyleEntry {
 export type ModalType =
   | "purchase"
   | "production"
+  | "pulpExtraction"
   | "issue"
   | "expense"
   | "income"

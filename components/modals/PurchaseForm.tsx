@@ -9,9 +9,12 @@ import {
 import { money } from "../../lib/format";
 import { toISODate } from "../../lib/period";
 import { UNIT_LABEL } from "../../lib/rawMaterials";
+import { toCreatePurchaseRequest } from "../../lib/purchase";
+import { getApiErrorMessages } from "../../lib/api/errors";
 import { inputStyle, inputClass } from "../../lib/formStyles";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import { useGetSelectableRawMaterialsQuery } from "../../store/api/rawMaterialsApi";
+import { useCreatePurchaseMutation } from "../../store/api/purchasesApi";
 import type { RawMaterialDto } from "../../lib/api/types";
 import Modal from "./Modal";
 import Field from "../ui/Field";
@@ -40,6 +43,7 @@ const CAPTION = "text-[10px] uppercase tracking-wide mb-0.5 block truncate";
 
 export default function PurchaseForm({ onClose, onSaved }: PurchaseFormProps) {
   const materialsQuery = useGetSelectableRawMaterialsQuery("purchase");
+  const [createPurchase, { isLoading: saving }] = useCreatePurchaseMutation();
 
   const [date, setDate] = useState(() => toISODate(new Date()));
   const [supplier, setSupplier] = useState("");
@@ -48,6 +52,8 @@ export default function PurchaseForm({ onClose, onSaved }: PurchaseFormProps) {
   const [items, setItems] = useState<PurchaseItemInput[]>([emptyItem()]);
   /* hidden until the first save attempt, so a half-typed line isn't scolded */
   const [issues, setIssues] = useState<FormIssues | null>(null);
+  /* what the API rejected the last save with; cleared on the next attempt */
+  const [serverErrors, setServerErrors] = useState<string[]>([]);
 
   const materials = materialsQuery.data ?? [];
   const ready = !materialsQuery.isLoading && !materialsQuery.isError && materials.length > 0;
@@ -76,14 +82,24 @@ export default function PurchaseForm({ onClose, onSaved }: PurchaseFormProps) {
 
   const total = items.reduce((sum, it) => sum + lineTotal(it), 0);
 
-  const submit = () => {
+  const submit = async () => {
+    if (saving) return;
     const result = validate(purchaseSchema, { date, supplier, invoice, items, notes });
     if (!result.ok) {
       setIssues(result.issues);
       return;
     }
     setIssues(null);
-    onSaved();
+    setServerErrors([]);
+
+    try {
+      await createPurchase(toCreatePurchaseRequest(result.data)).unwrap();
+      onSaved();
+    } catch (error) {
+      setServerErrors(
+        getApiErrorMessages(error as Parameters<typeof getApiErrorMessages>[0]),
+      );
+    }
   };
 
   return (
@@ -94,6 +110,7 @@ export default function PurchaseForm({ onClose, onSaved }: PurchaseFormProps) {
       onClose={onClose}
       submitLabel="Save purchase"
       onSubmit={submit}
+      submitting={saving}
       submitDisabled={!ready}
     >
       {materialsQuery.isLoading ? (
@@ -288,7 +305,11 @@ export default function PurchaseForm({ onClose, onSaved }: PurchaseFormProps) {
             </span>
           </div>
 
-          <FormErrors messages={issues?.form ?? []} />
+          {/* ---------- invoice-wide problems, from the form or from the API ---------- */}
+          <FormErrors
+            messages={[...(issues?.form ?? []), ...serverErrors]}
+            title="This purchase cannot be saved"
+          />
 
           <Field label="Notes (optional)">
             <textarea

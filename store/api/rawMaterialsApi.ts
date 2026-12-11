@@ -6,7 +6,8 @@ export const rawMaterialsApi = baseApi.injectEndpoints({
     /** The materials a form may offer. The API filters by purpose: production
      *  leaves out fruit and the packaging it derives from the bottle counts,
      *  purchase lists what can be bought in. Each purpose is its own cache
-     *  entry, but they share one tag so a stock change refreshes them all. */
+     *  entry. The lists carry no stock levels, so stock-changing saves don't
+     *  invalidate them. */
     getSelectableRawMaterials: build.query<RawMaterialDto[], RawMaterialPurpose>({
       query: (purpose) => ({
         url: "/raw-materials/selectable",

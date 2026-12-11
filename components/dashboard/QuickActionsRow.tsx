@@ -1,6 +1,6 @@
 "use client";
 
-import { ShoppingCart, Factory, Truck, Receipt, HandCoins } from "lucide-react";
+import { ShoppingCart, Blender, Factory, Truck, Receipt, HandCoins } from "lucide-react";
 import { C, FONT_BODY } from "../../lib/theme";
 import { useModals } from "../layout/AppShell";
 import QuickAction from "../ui/QuickAction";
@@ -16,14 +16,20 @@ export default function QuickActionsRow() {
       >
         Quick actions
       </p>
-      {/* five actions: two per row on a phone, one row from `lg` up. The odd
-          one out spans both mobile columns rather than leaving a gap. */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4 mb-5 sm:mb-8">
+      {/* six actions: two per row on a phone, three per row from `lg` up,
+          in the order the work happens — buy, pulp, produce, then sell */}
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4 mb-5 sm:mb-8">
         <QuickAction
           icon={ShoppingCart}
           label="Add purchase"
           sub="Log raw material stock"
           onClick={() => open("purchase")}
+        />
+        <QuickAction
+          icon={Blender}
+          label="Extract pulp"
+          sub="Turn raw fruit into pulp"
+          onClick={() => open("pulpExtraction")}
         />
         <QuickAction
           icon={Factory}

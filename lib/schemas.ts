@@ -247,9 +247,11 @@ export type IncomeInput = z.input<typeof incomeSchema>;
 /* ---------- Add purchase ---------- */
 
 /**
- * One supplier invoice: the date, supplier and invoice number are shared, and
- * each line is one material bought on it — so a single delivery of bottles,
- * lids and sugar is recorded once rather than as three separate purchases.
+ * One supplier invoice: the date, supplier, invoice number and notes are
+ * shared, and each line is one
+ * material bought on it — so a single delivery of bottles, lids and sugar is
+ * recorded once rather than as three separate purchases. Mirrors the body of
+ * POST /purchases (see lib/purchase.ts).
  */
 export const purchaseSchema = z
   .object({
@@ -285,7 +287,36 @@ export const purchaseSchema = z
   });
 
 export type PurchaseInput = z.input<typeof purchaseSchema>;
+export type PurchaseOutput = z.output<typeof purchaseSchema>;
 export type PurchaseItemInput = PurchaseInput["items"][number];
+
+/* ---------- Pulp extraction ---------- */
+
+/**
+ * Raw fruit is not used in production directly: it is pulped first, and the
+ * pulp is what production consumes. One extraction draws `rawFruitKg` of the
+ * fruit's raw stock down and yields `pulpKg` of pulp, which carries the whole
+ * cost of the fruit it came from — so the pulp's per-kg cost is that fruit
+ * cost divided by `pulpKg`.
+ */
+export const pulpExtractionSchema = z
+  .object({
+    date: businessDate,
+    /* a fruit from GET /raw-materials/selectable?purpose=pulpExtraction */
+    rawMaterialId: selectedId("Choose a fruit."),
+    rawFruitKg: positiveNumber("Enter the raw fruit weight, in kg."),
+    pulpKg: positiveNumber("Enter the pulp weight, in kg."),
+    notes: z
+      .string()
+      .max(NOTES_MAX_LENGTH, `Notes can't be longer than ${NOTES_MAX_LENGTH} characters.`)
+      .optional(),
+  })
+  .refine((x) => x.pulpKg <= x.rawFruitKg, {
+    path: ["pulpKg"],
+    message: "Pulp can't weigh more than the fruit it came from.",
+  });
+
+export type PulpExtractionInput = z.input<typeof pulpExtractionSchema>;
 
 /* ---------- Issue stock to a distributor ---------- */
 

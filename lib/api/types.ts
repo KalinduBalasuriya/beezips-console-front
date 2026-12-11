@@ -34,6 +34,58 @@ export interface ProductionRawMaterialRequest {
   quantity: number;
 }
 
+/** One material bought on a purchase. */
+export interface CreatePurchaseItemRequest {
+  rawMaterialId: number;
+  quantity: number;
+  unitPrice: number;
+  /** quantity × unitPrice, rounded to cents */
+  lineTotal: number;
+}
+
+/** POST /purchases — one supplier invoice with one or more materials. */
+export interface CreatePurchaseRequest {
+  /** ISO date, yyyy-mm-dd (DateOnly) */
+  purchaseDate: string;
+  supplierName: string | null;
+  invoiceNo: string | null;
+  notes: string | null;
+  /** sum of the items' line totals */
+  totalAmount: number;
+  items: CreatePurchaseItemRequest[];
+}
+
+/** One material line of a saved purchase, as GET /purchases reports it. */
+export interface PurchaseItemDto {
+  rawMaterialId: number;
+  rawMaterialName: string;
+  unit: RawMaterialUnit;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  /** how much of this lot is still in stock, after later consumption */
+  remainingQuantity: number;
+}
+
+/** GET /purchases?from=yyyy-mm-dd&to=yyyy-mm-dd — one entry per purchase. */
+export interface PurchaseDto {
+  id: number;
+  /** ISO date, yyyy-mm-dd */
+  purchaseDate: string;
+  supplierName: string | null;
+  invoiceNo: string | null;
+  notes: string | null;
+  totalAmount: number;
+  /** ISO date-time the record was entered */
+  createdAt: string;
+  items: PurchaseItemDto[];
+}
+
+export interface GetPurchasesArgs {
+  from: string;
+  to: string;
+}
+
 /** One flavor run within a production. */
 export interface CreateProductionBatchRequest {
   flavorId: number;
