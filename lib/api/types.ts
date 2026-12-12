@@ -86,6 +86,25 @@ export interface GetPurchasesArgs {
   to: string;
 }
 
+/** POST /pulp-extractions — raw fruit pulped ahead of a production day. */
+export interface CreatePulpExtractionRequest {
+  /** ISO date, yyyy-mm-dd (DateOnly) */
+  extractionDate: string;
+  rawFruitMaterialId: number;
+  rawFruitKg: number;
+  pulpKg: number;
+  notes: string | null;
+}
+
+/** Response of POST /pulp-extractions: what the pulp cost, in total and per kg. */
+export interface PulpExtractionResultDto {
+  id: number;
+  /** cost of the raw fruit drawn for this extraction */
+  totalCost: number;
+  /** totalCost ÷ pulpKg — what production is charged per kg of pulp */
+  pulpUnitCost: number;
+}
+
 /** One flavor run within a production. */
 export interface CreateProductionBatchRequest {
   flavorId: number;

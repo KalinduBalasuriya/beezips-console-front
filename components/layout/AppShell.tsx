@@ -97,7 +97,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
         {modal === "pulpExtraction" && (
           <PulpExtractionForm
             onClose={closeModal}
-            onSaved={() => save("Pulp extraction saved")}
+            onSaved={(result) =>
+              save(
+                `Pulp saved · ${result.pulpUnitCost.toLocaleString("en-LK", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}Rs per kg`,
+              )
+            }
           />
         )}
         {modal === "issue" && (

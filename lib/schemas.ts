@@ -317,6 +317,7 @@ export const pulpExtractionSchema = z
   });
 
 export type PulpExtractionInput = z.input<typeof pulpExtractionSchema>;
+export type PulpExtractionOutput = z.output<typeof pulpExtractionSchema>;
 
 /* ---------- Issue stock to a distributor ---------- */
 

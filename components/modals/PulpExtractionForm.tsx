@@ -9,9 +9,13 @@ import {
 } from "../../lib/schemas";
 import { qty as fmtQty } from "../../lib/format";
 import { toISODate } from "../../lib/period";
+import { toCreatePulpExtractionRequest } from "../../lib/pulpExtraction";
+import { getApiErrorMessages } from "../../lib/api/errors";
 import { inputStyle, inputClass } from "../../lib/formStyles";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import { useGetSelectableRawMaterialsQuery } from "../../store/api/rawMaterialsApi";
+import { useCreatePulpExtractionMutation } from "../../store/api/pulpExtractionsApi";
+import type { PulpExtractionResultDto } from "../../lib/api/types";
 import Modal from "./Modal";
 import Field from "../ui/Field";
 import TextInput from "../ui/TextInput";
@@ -21,7 +25,8 @@ import FormErrors from "./FormErrors";
 
 interface PulpExtractionFormProps {
   onClose: () => void;
-  onSaved: () => void;
+  /** receives the API's costing of the pulp, for the confirmation message */
+  onSaved: (result: PulpExtractionResultDto) => void;
 }
 
 /**
@@ -34,6 +39,8 @@ export default function PulpExtractionForm({
   onSaved,
 }: PulpExtractionFormProps) {
   const fruitsQuery = useGetSelectableRawMaterialsQuery("pulpExtraction");
+  const [createPulpExtraction, { isLoading: saving }] =
+    useCreatePulpExtractionMutation();
 
   /* a fruit is left unchosen, so staff pick one rather than saving whichever
      happened to be first in the list */
@@ -46,6 +53,9 @@ export default function PulpExtractionForm({
   }));
   /* hidden until the first save attempt, so a half-typed form isn't scolded */
   const [issues, setIssues] = useState<FormIssues | null>(null);
+  /* what the API rejected the last save with — e.g. more fruit than is in
+     stock; cleared on the next attempt */
+  const [serverErrors, setServerErrors] = useState<string[]>([]);
 
   const fruits = fruitsQuery.data ?? [];
   const ready =
@@ -68,14 +78,26 @@ export default function PulpExtractionForm({
     rawKg > 0 && pulpKg > 0 && pulpKg <= rawKg ? (pulpKg / rawKg) * 100 : null;
   const wasteKg = rawKg > 0 && pulpKg <= rawKg ? rawKg - pulpKg : null;
 
-  const submit = () => {
+  const submit = async () => {
+    if (saving) return;
     const result = validate(pulpExtractionSchema, values);
     if (!result.ok) {
       setIssues(result.issues);
       return;
     }
     setIssues(null);
-    onSaved();
+    setServerErrors([]);
+
+    try {
+      const saved = await createPulpExtraction(
+        toCreatePulpExtractionRequest(result.data),
+      ).unwrap();
+      onSaved(saved);
+    } catch (error) {
+      setServerErrors(
+        getApiErrorMessages(error as Parameters<typeof getApiErrorMessages>[0]),
+      );
+    }
   };
 
   return (
@@ -86,6 +108,7 @@ export default function PulpExtractionForm({
       onClose={onClose}
       submitLabel="Save extraction"
       onSubmit={submit}
+      submitting={saving}
       submitDisabled={!ready}
     >
       {fruitsQuery.isLoading ? (
@@ -209,7 +232,11 @@ export default function PulpExtractionForm({
             </p>
           </div>
 
-          <FormErrors messages={issues?.form ?? []} />
+          {/* ---------- problems from the form or from the API ---------- */}
+          <FormErrors
+            messages={[...(issues?.form ?? []), ...serverErrors]}
+            title="This extraction cannot be saved"
+          />
 
           <Field label="Notes (optional)" error={errorFor("notes")}>
             <textarea
