@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
-import ExpensesPage from "../../../../components/finance/ExpensesPage";
+import { redirect } from "next/navigation";
+import { spendingsRoute } from "../../../../lib/routes";
 
-export const metadata: Metadata = { title: "Beezips | Expenses" };
-
+/* Expenses now live on the Spendings page; old links and bookmarks land on
+   its Expenses view. */
 export default function Page() {
-  return <ExpensesPage />;
+  redirect(spendingsRoute("expenses"));
 }

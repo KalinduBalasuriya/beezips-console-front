@@ -204,7 +204,7 @@ export default function ProductionForm({
               type="button"
               onClick={addRow}
               disabled={rows.length >= flavors.length}
-              className="flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1.5 min-h-11 rounded-md transition-colors hover:bg-black/5 disabled:opacity-40 sm:min-h-9 sm:text-xs"
+              className="flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 min-h-8 sm:py-1.5 sm:min-h-9 rounded-md transition-colors hover:bg-black/5 disabled:opacity-40 sm:text-xs"
               style={{
                 fontFamily: FONT_BODY,
                 color: C.brandInk,
@@ -363,7 +363,7 @@ export default function ProductionForm({
                       type="button"
                       onClick={() => addMaterial(i)}
                       disabled={materialOptions.length === 0}
-                      className="flex items-center gap-1 text-[11px] font-medium px-2 min-h-11 rounded-md transition-colors hover:bg-black/5 disabled:opacity-40 sm:min-h-8 sm:text-xs"
+                      className="flex items-center gap-1 text-[11px] font-medium px-2 min-h-8 rounded-md transition-colors hover:bg-black/5 disabled:opacity-40 sm:text-xs"
                       style={{ fontFamily: FONT_BODY, color: C.brandInk }}
                     >
                       <Plus size={13} aria-hidden /> Add raw material

@@ -24,7 +24,7 @@ import type {
   SaleStatus,
 } from "../lib/types";
 
-/* Finance is a collapsible group; its children are the only place Expenses,
+/* Finance is a collapsible group; its children are the only place Spendings,
    Income and Profit & Loss appear in the nav (spec §4). */
 export const NAV: NavItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, href: ROUTES.dashboard },
@@ -37,7 +37,7 @@ export const NAV: NavItem[] = [
     label: "Finance",
     icon: Wallet,
     children: [
-      { label: "Expenses", icon: Receipt, href: ROUTES.financeExpenses },
+      { label: "Spendings", icon: Receipt, href: ROUTES.financeSpendings },
       { label: "Income", icon: HandCoins, href: ROUTES.financeIncome },
       {
         label: "Profit & Loss",

@@ -82,8 +82,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </main>
         </div>
 
-        {modal === "purchase" && (
+        {(modal === "purchase" || modal === "fixedAsset") && (
           <PurchaseForm
+            initialKind={modal === "fixedAsset" ? "fixedAsset" : "rawMaterial"}
             onClose={closeModal}
             onSaved={(kind) =>
               save(

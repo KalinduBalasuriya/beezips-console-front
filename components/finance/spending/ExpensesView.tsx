@@ -1,20 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Receipt, Plus } from "lucide-react";
-import { selectExpensesTotal, useGetExpensesQuery } from "../../store/api/expensesApi";
-import { getApiErrorMessages } from "../../lib/api/errors";
-import { PAYMENT_METHOD_LABEL } from "../../lib/expense";
-import { monthToDate, periodLabel } from "../../lib/period";
-import { EMPTY_VALUE, money, shortDate } from "../../lib/format";
-import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
-import PageHeader from "../ui/PageHeader";
-import Pagination from "../ui/Pagination";
-import DateRangeFilter from "../ui/DateRangeFilter";
-import { EmptyState, ErrorState, Skeleton } from "../ui/States";
-import { useModals } from "../layout/AppShell";
-import type { DateRange } from "../../lib/types";
-import type { ExpenseDto } from "../../lib/api/types";
+import { selectExpensesTotal, useGetExpensesQuery } from "../../../store/api/expensesApi";
+import { getApiErrorMessages } from "../../../lib/api/errors";
+import { PAYMENT_METHOD_LABEL } from "../../../lib/expense";
+import { periodLabel } from "../../../lib/period";
+import { EMPTY_VALUE, money, shortDate } from "../../../lib/format";
+import { C, FONT_BODY, FONT_MONO } from "../../../lib/theme";
+import Pagination from "../../ui/Pagination";
+import { EmptyState, ErrorState, Skeleton } from "../../ui/States";
+import WindowSummary from "./WindowSummary";
+import type { DateRange } from "../../../lib/types";
+import type { ExpenseDto } from "../../../lib/api/types";
 
 const PAGE_SIZE = 8;
 
@@ -28,11 +25,10 @@ const methodText = (e: ExpenseDto) =>
 
 const spreadText = (months: number) => (months === 1 ? "1 month" : `${months} months`);
 
-export default function ExpensesPage() {
-  const { open } = useModals();
-  /* opens on month-to-date; Reset returns here */
-  const monthRange = useMemo(() => monthToDate(), []);
-  const [range, setRange] = useState<DateRange>(monthRange);
+/** The Spendings page's Expenses view: the expenses recorded in `range`.
+ *  The page remounts it (by key) when the range changes, so a new window
+ *  starts on its first page. */
+export default function ExpensesView({ range }: { range: DateRange }) {
   const [page, setPage] = useState(1);
 
   const { data, isLoading, isFetching, isError, error, refetch } = useGetExpensesQuery({
@@ -45,44 +41,20 @@ export default function ExpensesPage() {
   /* first load, or a new date range whose data hasn't arrived yet */
   const loading = isLoading || (isFetching && !isError);
 
-  /* a new window starts on its first page */
-  const changeRange = (next: DateRange) => {
-    setRange(next);
-    setPage(1);
-  };
-
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
   const startIndex = (current - 1) * PAGE_SIZE;
   const pageRows = rows.slice(startIndex, startIndex + PAGE_SIZE);
 
-  const subtitle = loading
-    ? "Loading expenses…"
-    : isError
-      ? "Expenses could not be loaded"
-      : `${money(total)} across ${rows.length} ${rows.length === 1 ? "record" : "records"} · ${periodLabel(range)}`;
-
   return (
-    <div className="px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-7">
-      <PageHeader
-        icon={Receipt}
-        title="Expenses"
-        subtitle={subtitle}
-        action={
-          <button
-            onClick={() => open("expense")}
-            className="flex items-center justify-center gap-2 rounded-lg px-4 py-2 min-h-11 text-[13px] sm:text-sm font-semibold self-start sm:self-auto shrink-0 transition-transform active:scale-[0.98]"
-            style={{ fontFamily: FONT_BODY, color: C.ink900, background: C.brand }}
-          >
-            <Plus size={15} aria-hidden /> Add expense
-          </button>
-        }
-      />
-
-      <DateRangeFilter
-        range={range}
-        onChange={changeRange}
-        onReset={() => changeRange(monthRange)}
+    <div>
+      <WindowSummary
+        loading={loading}
+        failed={isError}
+        total={total}
+        count={rows.length}
+        noun={["expense", "expenses"]}
+        period={periodLabel(range)}
       />
 
       {isError && !isFetching ? (

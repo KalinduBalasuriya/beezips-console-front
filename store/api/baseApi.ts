@@ -3,7 +3,15 @@ import { API_BASE_URL } from "../../lib/config";
 
 /** Cache tags shared by every feature slice, so a mutation in one feature can
  *  refresh a query in another (e.g. a production changing inventory). */
-export const TAG_TYPES = ["Flavor", "RawMaterial", "Production", "Purchase", "Expense"] as const;
+export const TAG_TYPES = [
+  "Flavor",
+  "RawMaterial",
+  "Production",
+  "Purchase",
+  "Expense",
+  "FixedAsset",
+  "Spending",
+] as const;
 
 /**
  * The single RTK Query API for the Beezips ERP backend.

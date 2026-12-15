@@ -28,8 +28,8 @@ export const expensesApi = baseApi.injectEndpoints({
 
     createExpense: build.mutation<CreateExpenseResponse, CreateExpenseRequest>({
       query: (body) => ({ url: "/expenses", method: "POST", body }),
-      /* the expense list is stale once one saves */
-      invalidatesTags: [{ type: "Expense", id: "LIST" }],
+      /* the expense list and the spending totals are stale once one saves */
+      invalidatesTags: [{ type: "Expense", id: "LIST" }, "Spending"],
     }),
   }),
 });

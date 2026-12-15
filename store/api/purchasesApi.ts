@@ -23,9 +23,10 @@ export const purchasesApi = baseApi.injectEndpoints({
 
     createPurchase: build.mutation<unknown, CreatePurchaseRequest>({
       query: (body) => ({ url: "/purchases", method: "POST", body }),
-      /* the purchase list is stale once one saves. The selectable
-         raw-material lists hold no stock levels, so they are left alone. */
-      invalidatesTags: [{ type: "Purchase", id: "LIST" }],
+      /* the purchase list and the spending totals are stale once one saves.
+         The selectable raw-material lists hold no stock levels, so they are
+         left alone. */
+      invalidatesTags: [{ type: "Purchase", id: "LIST" }, "Spending"],
     }),
   }),
 });

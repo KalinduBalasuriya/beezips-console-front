@@ -150,6 +150,8 @@ export interface StatusStyleEntry {
 
 export type ModalType =
   | "purchase"
+  /** the purchase form, opened on its Machinery & Equipment side */
+  | "fixedAsset"
   | "production"
   | "pulpExtraction"
   | "issue"

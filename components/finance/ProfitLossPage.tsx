@@ -18,7 +18,7 @@ import { EmptyState, ErrorState, Skeleton } from "../ui/States";
 export default function ProfitLossPage() {
   const range = useMemo(() => monthToDate(), []);
   /* expenses come from the API, for the same month-to-date window as the
-     Expenses page and the dashboard card; cash and sales are still local */
+     Spendings page and the dashboard card; cash and sales are still local */
   const expensesQuery = useGetExpensesQuery({ from: range.start, to: range.end });
   const pl = profitAndLoss(range, selectExpensesTotal(expensesQuery.data));
   const breakdown = selectExpensesByCategory(expensesQuery.data);

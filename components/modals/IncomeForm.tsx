@@ -227,7 +227,7 @@ export default function IncomeForm({ onClose, onSaved }: IncomeFormProps) {
         <button
           type="button"
           onClick={addReturn}
-          className="flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1.5 min-h-9 rounded-md transition-colors hover:bg-black/5 sm:text-xs"
+          className="flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 min-h-8 sm:py-1.5 sm:min-h-9 rounded-md transition-colors hover:bg-black/5 sm:text-xs"
           style={{
             fontFamily: FONT_BODY,
             color: C.brandInk,

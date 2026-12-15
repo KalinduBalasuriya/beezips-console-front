@@ -38,6 +38,8 @@ const KIND_OPTIONS: { value: PurchaseKind; label: string }[] = [
 ];
 
 interface PurchaseFormProps {
+  /** which side the toggle starts on; default raw material */
+  initialKind?: PurchaseKind;
   onClose: () => void;
   /** told which kind was saved, so the confirmation can say the right thing */
   onSaved: (kind: PurchaseKind) => void;
@@ -56,8 +58,12 @@ const lineTotal = (item: PurchaseItemInput) =>
 
 const CAPTION = "text-[10px] uppercase tracking-wide mb-0.5 block truncate";
 
-export default function PurchaseForm({ onClose, onSaved }: PurchaseFormProps) {
-  const [kind, setKind] = useState<PurchaseKind>("rawMaterial");
+export default function PurchaseForm({
+  initialKind = "rawMaterial",
+  onClose,
+  onSaved,
+}: PurchaseFormProps) {
+  const [kind, setKind] = useState<PurchaseKind>(initialKind);
 
   const materialsQuery = useGetSelectableRawMaterialsQuery("purchase");
   const [createPurchase, { isLoading: savingPurchase }] = useCreatePurchaseMutation();
@@ -208,7 +214,7 @@ export default function PurchaseForm({ onClose, onSaved }: PurchaseFormProps) {
               onClick={() => setKind(o.value)}
               aria-pressed={active}
               disabled={saving}
-              className="rounded-md px-2 py-1.5 min-h-11 text-[12px] font-semibold leading-tight transition-colors disabled:opacity-60 sm:min-h-9 sm:px-3.5 sm:text-xs"
+              className="rounded-md px-2 py-1 min-h-8 text-[12px] font-semibold leading-tight transition-colors disabled:opacity-60 sm:min-h-9 sm:px-3.5 sm:text-xs"
               style={{
                 fontFamily: FONT_BODY,
                 background: active ? C.brand : "transparent",
@@ -301,7 +307,7 @@ export default function PurchaseForm({ onClose, onSaved }: PurchaseFormProps) {
               type="button"
               onClick={addItem}
               disabled={items.length >= materials.length}
-              className="flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1.5 min-h-11 rounded-md transition-colors hover:bg-black/5 disabled:opacity-40 sm:min-h-9 sm:text-xs"
+              className="flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 min-h-8 sm:py-1.5 sm:min-h-9 rounded-md transition-colors hover:bg-black/5 disabled:opacity-40 sm:text-xs"
               style={{ fontFamily: FONT_BODY, color: C.brandInk, border: `1px solid ${C.line}` }}
             >
               <Plus size={13} aria-hidden /> Add material

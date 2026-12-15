@@ -175,6 +175,39 @@ export interface CreateFixedAssetResponse {
   fixedAssetId: number;
 }
 
+/** GET /fixed-assets/purchases?from=yyyy-mm-dd&to=yyyy-mm-dd — one entry per
+ *  machine or piece of equipment bought in the window. */
+export interface FixedAssetPurchaseDto {
+  id: number;
+  /** ISO date, yyyy-mm-dd */
+  purchaseDate: string;
+  name: string;
+  supplierName: string | null;
+  paymentMethod: ApiPaymentMethod;
+  /** the cheque number for a cheque; may carry a transfer reference too */
+  paymentReference: string | null;
+  usefulLifeMonths: number;
+  cost: number;
+}
+
+export interface GetFixedAssetPurchasesArgs {
+  from: string;
+  to: string;
+}
+
+/** GET /spending/summary?from=yyyy-mm-dd&to=yyyy-mm-dd — money out, by kind. */
+export interface SpendingSummaryDto {
+  purchases: number;
+  expenses: number;
+  fixedAssets: number;
+  total: number;
+}
+
+export interface GetSpendingSummaryArgs {
+  from: string;
+  to: string;
+}
+
 /** One flavor run within a production. */
 export interface CreateProductionBatchRequest {
   flavorId: number;

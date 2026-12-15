@@ -46,7 +46,7 @@ export default function DateRangeFilter({
         min={bounds.min}
         max={bounds.max}
         onChange={(e) => e.target.value && set(e.target.value)}
-        className="w-full rounded-lg px-2.5 py-1.5 min-h-11 text-[13px] outline-none min-w-0 sm:w-auto sm:min-h-10 sm:text-sm"
+        className="w-full rounded-lg px-2.5 py-1 min-h-8 text-[13px] sm:py-1.5 outline-none min-w-0 sm:w-auto sm:min-h-10 sm:text-sm"
         style={{
           fontFamily: FONT_BODY,
           color: C.ink900,
@@ -76,7 +76,7 @@ export default function DateRangeFilter({
         <button
           type="button"
           onClick={onReset}
-          className="col-span-2 justify-self-start rounded-full px-3 py-1.5 min-h-11 text-[11px] font-semibold shrink-0 whitespace-nowrap transition-colors hover:bg-black/5 sm:min-h-10 sm:text-xs"
+          className="col-span-2 justify-self-start rounded-full px-3 py-1 min-h-8 text-[11px] sm:py-1.5 font-semibold shrink-0 whitespace-nowrap transition-colors hover:bg-black/5 sm:min-h-10 sm:text-xs"
           style={{
             fontFamily: FONT_BODY,
             color: C.brandInk,

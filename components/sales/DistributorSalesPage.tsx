@@ -149,7 +149,7 @@ export default function DistributorSalesPage({
               key={o.value}
               onClick={() => setView(o.value)}
               aria-pressed={active}
-              className="rounded-full px-3 py-1.5 min-h-9 text-[11px] font-semibold shrink-0 whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 sm:text-xs"
+              className="rounded-full px-3 py-1.5 min-h-8 sm:min-h-9 text-[11px] font-semibold shrink-0 whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 sm:text-xs"
               style={{
                 fontFamily: FONT_BODY,
                 background: active ? C.brand : C.card,

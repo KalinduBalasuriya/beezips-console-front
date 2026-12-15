@@ -51,3 +51,41 @@ export function periodLabel(range: DateRange): string {
   const month = end.toLocaleDateString("en-GB", { month: "short" });
   return `${start.getDate()} – ${end.getDate()} ${month}`;
 }
+
+/** A calendar month, `month` 0-based as in `Date` (0 = January). */
+export interface CalendarMonth {
+  year: number;
+  month: number;
+}
+
+/** The month `today` falls in. */
+export function currentMonth(today: Date = new Date()): CalendarMonth {
+  return { year: today.getFullYear(), month: today.getMonth() };
+}
+
+/** The month `delta` months away, rolling over year ends. */
+export function shiftMonth({ year, month }: CalendarMonth, delta: number): CalendarMonth {
+  const d = new Date(year, month + delta, 1);
+  return { year: d.getFullYear(), month: d.getMonth() };
+}
+
+/** Negative, zero or positive as `a` is before, the same as, or after `b`. */
+export function compareMonths(a: CalendarMonth, b: CalendarMonth): number {
+  return a.year - b.year || a.month - b.month;
+}
+
+/** The whole month, first day to last, e.g. 2026-12-01 → 2026-12-31. */
+export function monthRange({ year, month }: CalendarMonth): DateRange {
+  return {
+    start: toISODate(new Date(year, month, 1)),
+    end: toISODate(new Date(year, month + 1, 0)),
+  };
+}
+
+/** e.g. "December 2026", or "Dec 2026" when `short`. */
+export function monthLabel({ year, month }: CalendarMonth, short = false): string {
+  return new Date(year, month, 1).toLocaleDateString("en-GB", {
+    month: short ? "short" : "long",
+    year: "numeric",
+  });
+}

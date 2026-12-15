@@ -11,7 +11,7 @@ export const ROUTES = {
   sales: "/sales-and-distribution",
   inventory: "/inventory",
   distributors: "/distributors",
-  financeExpenses: "/finance/expenses",
+  financeSpendings: "/finance/spendings",
   financeIncome: "/finance/income",
   financeProfitLoss: "/finance/profit-loss",
   reports: "/reports",
@@ -27,6 +27,15 @@ export function distributorRoute(name: string): string {
  *  profile, rather than directly from a distributor's name. */
 export function distributorSalesRoute(name: string): string {
   return `${distributorRoute(name)}/sales`;
+}
+
+/** The lists the Spendings page switches between. */
+export const SPENDING_VIEWS = ["purchases", "expenses", "fixedAssets"] as const;
+export type SpendingView = (typeof SPENDING_VIEWS)[number];
+
+/** The Spendings page opened on one of its views, e.g. its expenses. */
+export function spendingsRoute(view: SpendingView): string {
+  return `${ROUTES.financeSpendings}?view=${view}`;
 }
 
 /** True when `pathname` is `href` or one of its nested routes. */

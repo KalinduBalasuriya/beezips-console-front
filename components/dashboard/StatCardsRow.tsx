@@ -4,6 +4,7 @@ import { Wallet, Receipt, TrendingUp } from "lucide-react";
 import { money } from "../../lib/format";
 import { cashCollected, profitAndLoss } from "../../lib/selectors";
 import { selectExpensesTotal, useGetExpensesQuery } from "../../store/api/expensesApi";
+import { useGetSpendingSummaryQuery } from "../../store/api/spendingApi";
 import { periodLabel } from "../../lib/period";
 import { ROUTES } from "../../lib/routes";
 import StatCard from "../ui/StatCard";
@@ -28,8 +29,19 @@ export default function StatCardsRow({ range, state }: StatCardsRowProps) {
   const loading = state !== "ready" || !range;
   const sub = range ? `${periodLabel(range)}, month to date` : undefined;
 
-  /* expenses come from the API — the same getExpenses query, for the same
-     month-to-date window, that the Expenses page opens on, so the two agree */
+  /* spending — purchases, expenses and fixed assets together — is the
+     Spendings page's summary total, for this month to date */
+  const spendingQuery = useGetSpendingSummaryQuery(
+    range ? { from: range.start, to: range.end } : { from: "", to: "" },
+    { skip: !range },
+  );
+  const spendingLoading = loading || spendingQuery.isLoading || spendingQuery.isFetching;
+  /* no figure rather than a misleading 0 when the API can't be reached */
+  const spendingReady = !!range && !!spendingQuery.data && !spendingQuery.isError;
+
+  /* profit / loss still nets cash collected against operating expenses only:
+     the same getExpenses query, for the same month-to-date window, that the
+     Spendings page's Expenses view opens on */
   const expensesQuery = useGetExpensesQuery(
     range ? { from: range.start, to: range.end } : { from: "", to: "" },
     { skip: !range },
@@ -61,12 +73,12 @@ export default function StatCardsRow({ range, state }: StatCardsRowProps) {
       />
       <StatCard
         icon={Receipt}
-        label="Expenses"
-        value={expensesReady ? money(expenses) : null}
-        loading={expensesLoading}
+        label="Spendings"
+        value={spendingReady ? money(spendingQuery.data!.total) : null}
+        loading={spendingLoading}
         sub={sub}
-        viewAllHref={ROUTES.financeExpenses}
-        viewAllLabel="View all expenses"
+        viewAllHref={ROUTES.financeSpendings}
+        viewAllLabel="View all spendings"
       />
 
       {/* No card carries a span, so every one occupies a single column and they

@@ -5,6 +5,10 @@ export const C = {
   brand: "#FFCD34",
   brandDark: "#E3B300",
   brandInk: "#4A3B00",
+  /** pale honey wash for brand-tinted panels */
+  brandSoft: "#FFF7DB",
+  /** border on a brandSoft panel */
+  brandLine: "#F2DF9C",
   ink900: "#1C1B17",
   ink700: "#3B372E",
   ink600: "#6B6558",

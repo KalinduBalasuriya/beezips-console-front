@@ -60,7 +60,7 @@ export function ErrorState({ message, onRetry }: ErrorStateProps) {
       {onRetry && (
         <button
           onClick={onRetry}
-          className="mt-3 rounded-lg px-3 py-2 min-h-11 text-xs font-semibold sm:min-h-0 sm:py-1.5"
+          className="mt-3 rounded-lg px-3 py-1 min-h-8 text-xs font-semibold sm:min-h-0 sm:py-1.5"
           style={{ background: C.card, color: C.ink900, border: `1px solid ${C.line}` }}
         >
           Try again
