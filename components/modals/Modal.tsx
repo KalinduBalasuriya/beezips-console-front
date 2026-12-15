@@ -140,7 +140,7 @@ export default function Modal({
         >
           <button
             onClick={onClose}
-            className="flex-1 sm:flex-none px-4 py-2 min-h-10 rounded-lg text-[13px] font-medium transition-colors hover:bg-black/5 sm:min-h-11 sm:text-sm"
+            className="flex-1 sm:flex-none px-4 py-2 min-h-11 rounded-lg text-[13px] font-medium transition-colors hover:bg-black/5 sm:text-sm"
             style={{
               fontFamily: FONT_BODY,
               color: C.ink700,
@@ -153,7 +153,7 @@ export default function Modal({
             onClick={onSubmit}
             disabled={submitting || submitDisabled}
             aria-busy={submitting}
-            className="flex-1 sm:flex-none px-4 py-2 min-h-10 rounded-lg text-[13px] font-semibold transition-transform active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100 sm:min-h-11 sm:text-sm"
+            className="flex-1 sm:flex-none px-4 py-2 min-h-11 rounded-lg text-[13px] font-semibold transition-transform active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100 sm:text-sm"
             style={{
               fontFamily: FONT_BODY,
               color: C.ink900,

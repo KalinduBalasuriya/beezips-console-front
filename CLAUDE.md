@@ -64,3 +64,19 @@ reach for each of its features where it fits — don't fall back to ad-hoc
 
 After any UI change, check it at a mobile viewport width, not only
 desktop. Don't consider a component done until it's been checked at both.
+
+## Backend API Integration Workflow
+
+Whenever the user asks to connect a frontend form to an
+already-developed backend API endpoint:
+
+- Use the `connect-api` skill.
+- Ask for the expected .NET request DTO and a sample cURL
+  if they have not been provided.
+- Ask which frontend form or feature should be connected
+  if it is unclear.
+- Treat the provided backend DTO and cURL as the source
+  of truth.
+- Inspect the existing frontend architecture before coding.
+- Only modify the frontend. Never implement or modify the
+  backend endpoint unless explicitly requested.

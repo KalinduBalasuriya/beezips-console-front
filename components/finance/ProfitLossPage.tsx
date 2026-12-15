@@ -2,17 +2,51 @@
 
 import { useMemo } from "react";
 import { TrendingUp } from "lucide-react";
-import { profitAndLoss, expensesByCategory } from "../../lib/selectors";
+import { profitAndLoss } from "../../lib/selectors";
+import {
+  selectExpensesByCategory,
+  selectExpensesTotal,
+  useGetExpensesQuery,
+} from "../../store/api/expensesApi";
+import { getApiErrorMessages } from "../../lib/api/errors";
 import { monthToDate, periodLabel } from "../../lib/period";
 import { money } from "../../lib/format";
 import { C, FONT_HEAD, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import PageHeader from "../ui/PageHeader";
-import { EmptyState } from "../ui/States";
+import { EmptyState, ErrorState, Skeleton } from "../ui/States";
 
 export default function ProfitLossPage() {
   const range = useMemo(() => monthToDate(), []);
-  const pl = profitAndLoss(range);
-  const breakdown = expensesByCategory(range);
+  /* expenses come from the API, for the same month-to-date window as the
+     Expenses page and the dashboard card; cash and sales are still local */
+  const expensesQuery = useGetExpensesQuery({ from: range.start, to: range.end });
+  const pl = profitAndLoss(range, selectExpensesTotal(expensesQuery.data));
+  const breakdown = selectExpensesByCategory(expensesQuery.data);
+
+  if (expensesQuery.isLoading || expensesQuery.isError) {
+    return (
+      <div className="px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-7">
+        <PageHeader
+          icon={TrendingUp}
+          title="Profit & Loss"
+          subtitle={`Month to date · ${periodLabel(range)}`}
+        />
+        {expensesQuery.isError ? (
+          <ErrorState
+            message={
+              getApiErrorMessages(expensesQuery.error)[0] ?? "Expenses could not be loaded."
+            }
+            onRetry={expensesQuery.refetch}
+          />
+        ) : (
+          <div className="space-y-3" aria-busy="true" aria-label="Loading profit and loss">
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-48 w-full rounded-xl" />
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const profitable = pl.net >= 0;
   /* outstanding = value issued to distributors that has not been collected yet */

@@ -1,6 +1,9 @@
+"use client";
+
 import { Wallet, Receipt, TrendingUp } from "lucide-react";
 import { money } from "../../lib/format";
-import { cashCollected, totalExpenses, profitAndLoss } from "../../lib/selectors";
+import { cashCollected, profitAndLoss } from "../../lib/selectors";
+import { selectExpensesTotal, useGetExpensesQuery } from "../../store/api/expensesApi";
 import { periodLabel } from "../../lib/period";
 import { ROUTES } from "../../lib/routes";
 import StatCard from "../ui/StatCard";
@@ -24,7 +27,20 @@ interface StatCardsRowProps {
 export default function StatCardsRow({ range, state }: StatCardsRowProps) {
   const loading = state !== "ready" || !range;
   const sub = range ? `${periodLabel(range)}, month to date` : undefined;
-  const profitable = range ? profitAndLoss(range).net >= 0 : true;
+
+  /* expenses come from the API — the same getExpenses query, for the same
+     month-to-date window, that the Expenses page opens on, so the two agree */
+  const expensesQuery = useGetExpensesQuery(
+    range ? { from: range.start, to: range.end } : { from: "", to: "" },
+    { skip: !range },
+  );
+  const expenses = selectExpensesTotal(expensesQuery.data);
+  const expensesLoading = loading || expensesQuery.isLoading || expensesQuery.isFetching;
+  /* no figure rather than a misleading 0 when the API can't be reached */
+  const expensesReady = !!range && !!expensesQuery.data && !expensesQuery.isError;
+
+  const net = range && expensesReady ? profitAndLoss(range, expenses).net : null;
+  const profitable = (net ?? 0) >= 0;
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-2.5 sm:gap-4 mb-5 sm:mb-8">
@@ -46,8 +62,8 @@ export default function StatCardsRow({ range, state }: StatCardsRowProps) {
       <StatCard
         icon={Receipt}
         label="Expenses"
-        value={range ? money(totalExpenses(range)) : null}
-        loading={loading}
+        value={expensesReady ? money(expenses) : null}
+        loading={expensesLoading}
         sub={sub}
         viewAllHref={ROUTES.financeExpenses}
         viewAllLabel="View all expenses"
@@ -58,11 +74,11 @@ export default function StatCardsRow({ range, state }: StatCardsRowProps) {
       <StatCard
         icon={TrendingUp}
         label="Profit / loss"
-        value={range ? money(profitAndLoss(range).net) : null}
-        loading={loading}
+        value={net !== null ? money(net) : null}
+        loading={expensesLoading}
         /* the pill names the outcome, so the meaning is not carried by colour
            alone, and unlike `sub` it stays visible on a phone */
-        trend={profitable ? "Profit" : "Loss"}
+        trend={net === null ? undefined : profitable ? "Profit" : "Loss"}
         trendUp={profitable}
         sub={sub}
         viewAllHref={ROUTES.financeProfitLoss}

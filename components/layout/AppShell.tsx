@@ -85,7 +85,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
         {modal === "purchase" && (
           <PurchaseForm
             onClose={closeModal}
-            onSaved={() => save("Purchase saved and stock updated")}
+            onSaved={(kind) =>
+              save(
+                kind === "fixedAsset"
+                  ? "Machinery & equipment purchase saved"
+                  : "Purchase saved and stock updated",
+              )
+            }
           />
         )}
         {modal === "production" && (

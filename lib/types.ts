@@ -81,36 +81,6 @@ export interface InventoryItem {
 
 export type BottleSize = "LARGE" | "SMALL";
 
-/** A figure held per bottle size — the shape every per-size count on a
- *  production batch takes. */
-export interface SizeCounts {
-  large: number;
-  small: number;
-}
-
-/**
- * One flavor within a production batch, carrying both bottle sizes (spec §48.3).
- *
- * A run that bottles the same juice at both sizes is a single row: the fruit is
- * pulped before it is split across sizes, so `kg` is one figure for the flavor
- * while the bottles are counted per size.
- */
-export interface ProductionBatch {
-  flavor: string;
-  /** fruit pulped for this flavor, across both sizes */
-  kg: number;
-  /** large bottles filled; 0 when the run bottled small only */
-  large: number;
-  /** small bottles filled; 0 when the run bottled large only */
-  small: number;
-  /** each mirrors `large`/`small` — a finished bottle consumes exactly one
-   *  empty bottle of its own size, one lid and one label, so all three are
-   *  auto-filled at save time and never keyed in (spec §48.4) */
-  emptyBottlesUsed: SizeCounts;
-  lidsUsed: SizeCounts;
-  labelsUsed: SizeCounts;
-}
-
 /** A raw material consumed by a batch beyond fruit, bottles and lids (§48.6). */
 export interface MaterialUsage {
   /** matches InventoryItem.name */
@@ -118,15 +88,6 @@ export interface MaterialUsage {
   quantityUsed: number;
   /** denormalised from the inventory item so the row can render standalone */
   unit: string;
-}
-
-export interface ProductionDay {
-  /** ISO business date, yyyy-mm-dd */
-  date: string;
-  batches: ProductionBatch[];
-  /** consumed by the batch as a whole, not per flavor (spec §48.6) */
-  materialsUsed: MaterialUsage[];
-  manager: string;
 }
 
 /** One flavor's share of a production day, as the production log shows it. */
@@ -155,27 +116,7 @@ export interface ProductionLogDay {
   materials: MaterialUsage[];
 }
 
-export type ExpenseCategory =
-  | "Electricity"
-  | "Water"
-  | "Fuel"
-  | "Transport"
-  | "Labor"
-  | "Rent"
-  | "Maintenance"
-  | "Other";
-
 export type PaymentMethod = "Cash" | "Bank transfer" | "Cheque";
-
-export interface Expense {
-  id: number;
-  /** ISO business date, yyyy-mm-dd */
-  date: string;
-  category: ExpenseCategory;
-  description: string;
-  amount: number;
-  method: PaymentMethod;
-}
 
 /**
  * Cash actually received from a distributor — distinct from sales issued.

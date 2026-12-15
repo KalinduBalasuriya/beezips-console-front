@@ -2,7 +2,7 @@ import { z } from "zod";
 import { DISTRIBUTORS } from "../data/mockData";
 import { bottlesByFlavor, finishedItemName, finishedStockFor } from "./issue";
 import { toISODate } from "./period";
-import type { BottleSize, ExpenseCategory, PaymentMethod } from "./types";
+import type { BottleSize, PaymentMethod } from "./types";
 
 /**
  * Validation for every Quick Action form.
@@ -16,24 +16,11 @@ import type { BottleSize, ExpenseCategory, PaymentMethod } from "./types";
 
 /* ---------- option lists, shared with the selects that render them ---------- */
 
-export const EXPENSE_CATEGORIES = [
-  "Electricity",
-  "Water",
-  "Fuel",
-  "Transport",
-  "Labor",
-  "Rent",
-  "Maintenance",
-  "Other",
-] as const;
-
 export const PAYMENT_METHODS = ["Cash", "Bank transfer", "Cheque"] as const;
 
-/* compile-time guard: these lists must stay in step with the domain types, so
-   a rename in types.ts fails the build here rather than silently drifting */
-const _categories: readonly ExpenseCategory[] = EXPENSE_CATEGORIES;
+/* compile-time guard: this list must stay in step with the domain type, so a
+   rename in types.ts fails the build here rather than silently drifting */
 const _methods: readonly PaymentMethod[] = PAYMENT_METHODS;
-void _categories;
 void _methods;
 
 /* ---------- reusable field rules ---------- */
@@ -179,15 +166,70 @@ export type ProductionOutput = z.output<typeof productionSchema>;
 
 /* ---------- Add expense ---------- */
 
-export const expenseSchema = z.object({
-  date: businessDate,
-  category: z.enum(EXPENSE_CATEGORIES, { message: "Choose a category." }),
-  amount: positiveNumber("Enter the amount."),
-  method: z.enum(PAYMENT_METHODS, { message: "Choose a payment method." }),
-  description: requiredText("Describe what this expense was for."),
-});
+export const EXPENSE_REFERENCE_MAX_LENGTH = 50;
+export const EXPENSE_DESCRIPTION_MAX_LENGTH = 200;
+export const EXPENSE_SUPPLIER_MAX_LENGTH = 100;
+export const EXPENSE_SPREAD_MAX_MONTHS = 120;
+
+/**
+ * Mirrors the API's own rules (ExpenseService.CreateAsync) so staff see a
+ * mistake beside the input that caused it, before a round trip. The API
+ * remains the authority and also checks the category is still active.
+ */
+export const expenseSchema = z
+  .object({
+    date: businessDate,
+    /* a category from GET /expenses/categories */
+    categoryId: selectedId("Choose a category."),
+    amount: positiveNumber("Enter the amount.").refine(
+      /* toFixed rather than n * 100, which misjudges e.g. 0.29 (28.999…) */
+      (n) => Number(n.toFixed(2)) === n,
+      "Enter the amount to at most 2 decimal places.",
+    ),
+    method: z.enum(PAYMENT_METHODS, { message: "Choose a payment method." }),
+    /* the cheque number — only asked for, and required, when paying by cheque */
+    reference: z
+      .string()
+      .trim()
+      .max(
+        EXPENSE_REFERENCE_MAX_LENGTH,
+        `The reference can't be longer than ${EXPENSE_REFERENCE_MAX_LENGTH} characters.`,
+      ),
+    /* how many months the cost is spread across, e.g. a year's rent paid at
+       once is 12; an ordinary monthly bill is 1 */
+    spreadOverMonths: positiveCount(
+      `Enter the months to spread this over, from 1 to ${EXPENSE_SPREAD_MAX_MONTHS}.`,
+    ).refine(
+      (n) => n <= EXPENSE_SPREAD_MAX_MONTHS,
+      `Enter the months to spread this over, from 1 to ${EXPENSE_SPREAD_MAX_MONTHS}.`,
+    ),
+    description: z
+      .string()
+      .trim()
+      .max(
+        EXPENSE_DESCRIPTION_MAX_LENGTH,
+        `The description can't be longer than ${EXPENSE_DESCRIPTION_MAX_LENGTH} characters.`,
+      ),
+    supplierName: z
+      .string()
+      .trim()
+      .max(
+        EXPENSE_SUPPLIER_MAX_LENGTH,
+        `The supplier name can't be longer than ${EXPENSE_SUPPLIER_MAX_LENGTH} characters.`,
+      ),
+  })
+  .superRefine((expense, ctx) => {
+    if (expense.method === "Cheque" && !expense.reference) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["reference"],
+        message: "Enter the cheque number for a cheque payment.",
+      });
+    }
+  });
 
 export type ExpenseInput = z.input<typeof expenseSchema>;
+export type ExpenseOutput = z.output<typeof expenseSchema>;
 
 /* ---------- Record distributor payment ---------- */
 
@@ -289,6 +331,75 @@ export const purchaseSchema = z
 export type PurchaseInput = z.input<typeof purchaseSchema>;
 export type PurchaseOutput = z.output<typeof purchaseSchema>;
 export type PurchaseItemInput = PurchaseInput["items"][number];
+
+/* ---------- Machinery & equipment (fixed asset) purchase ---------- */
+
+export const FIXED_ASSET_NAME_MAX_LENGTH = 100;
+export const FIXED_ASSET_SUPPLIER_MAX_LENGTH = 100;
+export const FIXED_ASSET_REFERENCE_MAX_LENGTH = 50;
+export const FIXED_ASSET_NOTES_MAX_LENGTH = 500;
+export const FIXED_ASSET_MAX_LIFE_MONTHS = 600;
+
+/**
+ * A machine or piece of equipment bought outright. It is not stock: its cost
+ * is written off evenly across its useful life rather than charged at once.
+ * Mirrors the API's own rules (CreateFixedAssetRequestValidator) so staff see
+ * a mistake beside the input that caused it, before a round trip.
+ */
+export const fixedAssetSchema = z
+  .object({
+    date: businessDate,
+    name: requiredText("Enter the asset name.").max(
+      FIXED_ASSET_NAME_MAX_LENGTH,
+      `The asset name can't be longer than ${FIXED_ASSET_NAME_MAX_LENGTH} characters.`,
+    ),
+    supplierName: z
+      .string()
+      .trim()
+      .max(
+        FIXED_ASSET_SUPPLIER_MAX_LENGTH,
+        `The supplier name can't be longer than ${FIXED_ASSET_SUPPLIER_MAX_LENGTH} characters.`,
+      ),
+    cost: positiveNumber("Enter the cost.").refine(
+      /* toFixed rather than n * 100, which misjudges e.g. 0.29 (28.999…) */
+      (n) => Number(n.toFixed(2)) === n,
+      "Enter the cost to at most 2 decimal places.",
+    ),
+    usefulLifeMonths: positiveCount(
+      `Enter the useful life, from 1 to ${FIXED_ASSET_MAX_LIFE_MONTHS} months.`,
+    ).refine(
+      (n) => n <= FIXED_ASSET_MAX_LIFE_MONTHS,
+      `Enter the useful life, from 1 to ${FIXED_ASSET_MAX_LIFE_MONTHS} months.`,
+    ),
+    method: z.enum(PAYMENT_METHODS, { message: "Choose a payment method." }),
+    /* optional for cash or a transfer; a cheque must carry its number */
+    reference: z
+      .string()
+      .trim()
+      .max(
+        FIXED_ASSET_REFERENCE_MAX_LENGTH,
+        `The reference can't be longer than ${FIXED_ASSET_REFERENCE_MAX_LENGTH} characters.`,
+      ),
+    notes: z
+      .string()
+      .trim()
+      .max(
+        FIXED_ASSET_NOTES_MAX_LENGTH,
+        `Notes can't be longer than ${FIXED_ASSET_NOTES_MAX_LENGTH} characters.`,
+      ),
+  })
+  .superRefine((asset, ctx) => {
+    if (asset.method === "Cheque" && !asset.reference) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["reference"],
+        message: "Enter the cheque number for a cheque payment.",
+      });
+    }
+  });
+
+export type FixedAssetInput = z.input<typeof fixedAssetSchema>;
+export type FixedAssetOutput = z.output<typeof fixedAssetSchema>;
 
 /* ---------- Pulp extraction ---------- */
 

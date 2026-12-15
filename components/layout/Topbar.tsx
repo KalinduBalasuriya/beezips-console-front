@@ -21,12 +21,21 @@ export default function Topbar({ onOpenMenu }: TopbarProps) {
       </button>
 
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] sm:text-lg lg:text-xl font-semibold truncate leading-tight" style={{ fontFamily: FONT_HEAD, color: C.ink900 }}>
-          Good afternoon, Sanduni
+        <p
+          className="text-[15px] sm:text-lg lg:text-xl font-semibold truncate leading-tight"
+          style={{ fontFamily: FONT_HEAD, color: C.ink900 }}
+        >
+          Good afternoon, Nayani
         </p>
-        <p className="text-[11px] sm:text-sm mt-0.5 lg:mt-1 leading-tight" style={{ color: C.ink600 }}>
+        <p
+          className="text-[11px] sm:text-sm mt-0.5 lg:mt-1 leading-tight"
+          style={{ color: C.ink600 }}
+        >
           Tuesday, 1 September 2026
-          <span className="hidden sm:inline"> · production floor is running Mango and Tamarind batches</span>
+          <span className="hidden sm:inline">
+            {" "}
+            · production floor is running Mango and Tamarind batches
+          </span>
         </p>
       </div>
 
@@ -48,11 +57,18 @@ export default function Topbar({ onOpenMenu }: TopbarProps) {
           aria-label="Notifications"
         >
           <Bell size={16} color={C.ink600} />
-          <span className="absolute top-2 right-2 sm:top-1.5 sm:right-1.5 rounded-full" style={{ width: 6, height: 6, background: C.danger }} />
+          <span
+            className="absolute top-2 right-2 sm:top-1.5 sm:right-1.5 rounded-full"
+            style={{ width: 6, height: 6, background: C.danger }}
+          />
         </button>
         <div
           className="rounded-full flex items-center justify-center text-xs font-semibold shrink-0 h-8 w-8 sm:h-[38px] sm:w-[38px] sm:text-sm"
-          style={{ background: C.brand, color: C.ink900, fontFamily: FONT_HEAD }}
+          style={{
+            background: C.brand,
+            color: C.ink900,
+            fontFamily: FONT_HEAD,
+          }}
         >
           SP
         </div>

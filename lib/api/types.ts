@@ -105,6 +105,76 @@ export interface PulpExtractionResultDto {
   pulpUnitCost: number;
 }
 
+/** GET /expenses/categories */
+export interface ExpenseCategoryDto {
+  id: number;
+  name: string;
+}
+
+/** PaymentMethod — serialised as its name by JsonStringEnumConverter. */
+export type ApiPaymentMethod = "Cash" | "Cheque" | "BankTransfer";
+
+/** POST /expenses */
+export interface CreateExpenseRequest {
+  /** ISO date, yyyy-mm-dd (DateOnly) */
+  expenseDate: string;
+  expenseCategoryId: number;
+  amount: number;
+  paymentMethod: ApiPaymentMethod;
+  /** the cheque number for a cheque payment; null for cash or bank transfer */
+  paymentReference: string | null;
+  /** months the cost is spread across, 1–120 */
+  spreadOverMonths: number;
+  description: string | null;
+  supplierName: string | null;
+}
+
+/** GET /expenses?from=yyyy-mm-dd&to=yyyy-mm-dd — one entry per expense. */
+export interface ExpenseDto {
+  id: number;
+  /** ISO date, yyyy-mm-dd */
+  expenseDate: string;
+  expenseCategoryId: number;
+  categoryName: string;
+  description: string | null;
+  supplierName: string | null;
+  paymentMethod: ApiPaymentMethod;
+  /** the cheque number; null for cash or bank transfer */
+  paymentReference: string | null;
+  amount: number;
+  spreadOverMonths: number;
+}
+
+export interface GetExpensesArgs {
+  from: string;
+  to: string;
+}
+
+/** 201 response of POST /expenses */
+export interface CreateExpenseResponse {
+  expenseId: number;
+}
+
+/** POST /fixed-assets — a machine or piece of equipment bought outright. */
+export interface CreateFixedAssetRequest {
+  name: string;
+  /** ISO date, yyyy-mm-dd (DateOnly) */
+  purchaseDate: string;
+  cost: number;
+  /** months the cost is written off over, 1–600 */
+  usefulLifeMonths: number;
+  paymentMethod: ApiPaymentMethod;
+  /** required for a cheque (its number); optional otherwise */
+  paymentReference: string | null;
+  supplierName: string | null;
+  notes: string | null;
+}
+
+/** 201 response of POST /fixed-assets */
+export interface CreateFixedAssetResponse {
+  fixedAssetId: number;
+}
+
 /** One flavor run within a production. */
 export interface CreateProductionBatchRequest {
   flavorId: number;

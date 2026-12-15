@@ -37,7 +37,7 @@ export default function InventoryPage() {
         action={
           <button
             onClick={() => open("purchase")}
-            className="flex items-center justify-center gap-2 rounded-lg px-4 py-2 min-h-11 text-[13px] sm:text-sm font-semibold w-full sm:w-auto shrink-0 transition-transform active:scale-[0.98]"
+            className="flex items-center justify-center gap-2 rounded-lg px-4 py-2 min-h-11 text-[13px] sm:text-sm font-semibold self-start sm:self-auto shrink-0 transition-transform active:scale-[0.98]"
             style={{ fontFamily: FONT_BODY, color: C.ink900, background: C.brand }}
           >
             <Plus size={15} aria-hidden /> Add purchase

@@ -1,11 +1,16 @@
 import { useState } from "react";
 import { Plus, ShoppingCart, Trash2 } from "lucide-react";
 import {
+  fixedAssetSchema,
   purchaseSchema,
   validate,
+  type FixedAssetInput,
   type PurchaseItemInput,
   type FormIssues,
 } from "../../lib/schemas";
+import { toCreateFixedAssetRequest } from "../../lib/fixedAsset";
+import { useCreateFixedAssetMutation } from "../../store/api/fixedAssetsApi";
+import FixedAssetFields from "./FixedAssetFields";
 import { money } from "../../lib/format";
 import { toISODate } from "../../lib/period";
 import { UNIT_LABEL } from "../../lib/rawMaterials";
@@ -23,9 +28,19 @@ import Select from "../ui/Select";
 import { ErrorState, Skeleton } from "../ui/States";
 import FormErrors from "./FormErrors";
 
+/** Raw materials go into stock; machinery & equipment is a fixed asset whose
+ *  cost is written off over its useful life. Each saves to its own endpoint. */
+export type PurchaseKind = "rawMaterial" | "fixedAsset";
+
+const KIND_OPTIONS: { value: PurchaseKind; label: string }[] = [
+  { value: "rawMaterial", label: "Raw material purchase" },
+  { value: "fixedAsset", label: "Machinery & Equipment" },
+];
+
 interface PurchaseFormProps {
   onClose: () => void;
-  onSaved: () => void;
+  /** told which kind was saved, so the confirmation can say the right thing */
+  onSaved: (kind: PurchaseKind) => void;
 }
 
 /* a new line starts with no material chosen, so staff pick one rather than
@@ -42,8 +57,65 @@ const lineTotal = (item: PurchaseItemInput) =>
 const CAPTION = "text-[10px] uppercase tracking-wide mb-0.5 block truncate";
 
 export default function PurchaseForm({ onClose, onSaved }: PurchaseFormProps) {
+  const [kind, setKind] = useState<PurchaseKind>("rawMaterial");
+
   const materialsQuery = useGetSelectableRawMaterialsQuery("purchase");
-  const [createPurchase, { isLoading: saving }] = useCreatePurchaseMutation();
+  const [createPurchase, { isLoading: savingPurchase }] = useCreatePurchaseMutation();
+  const [createFixedAsset, { isLoading: savingAsset }] = useCreateFixedAssetMutation();
+  const saving = savingPurchase || savingAsset;
+
+  /* ---------- machinery & equipment: kept apart from the raw-material
+     state, so switching back and forth loses nothing typed on either side */
+  const [asset, setAsset] = useState<FixedAssetInput>(() => ({
+    date: toISODate(new Date()),
+    name: "",
+    supplierName: "",
+    cost: "",
+    usefulLifeMonths: "",
+    method: "Bank transfer",
+    reference: "",
+    notes: "",
+  }));
+  const [assetIssues, setAssetIssues] = useState<FormIssues | null>(null);
+  const [assetServerErrors, setAssetServerErrors] = useState<string[]>([]);
+
+  const setAssetField = <K extends keyof FixedAssetInput>(key: K, value: FixedAssetInput[K]) => {
+    setAsset((a) => ({ ...a, [key]: value }));
+    /* a payment method change can also settle the reference's complaint */
+    setAssetIssues((i) =>
+      i
+        ? {
+            ...i,
+            fields: {
+              ...i.fields,
+              [key]: "",
+              ...(key === "method" ? { reference: "" } : {}),
+            },
+          }
+        : i,
+    );
+  };
+
+  const submitAsset = async () => {
+    const result = validate(fixedAssetSchema, asset);
+    if (!result.ok) {
+      setAssetIssues(result.issues);
+      return;
+    }
+    setAssetIssues(null);
+    setAssetServerErrors([]);
+
+    try {
+      await createFixedAsset(toCreateFixedAssetRequest(result.data)).unwrap();
+      onSaved("fixedAsset");
+    } catch (error) {
+      setAssetServerErrors(
+        getApiErrorMessages(error as Parameters<typeof getApiErrorMessages>[0]),
+      );
+    }
+  };
+
+  /* ---------- raw materials ---------- */
 
   const [date, setDate] = useState(() => toISODate(new Date()));
   const [supplier, setSupplier] = useState("");
@@ -84,6 +156,8 @@ export default function PurchaseForm({ onClose, onSaved }: PurchaseFormProps) {
 
   const submit = async () => {
     if (saving) return;
+    if (kind === "fixedAsset") return submitAsset();
+
     const result = validate(purchaseSchema, { date, supplier, invoice, items, notes });
     if (!result.ok) {
       setIssues(result.issues);
@@ -94,7 +168,7 @@ export default function PurchaseForm({ onClose, onSaved }: PurchaseFormProps) {
 
     try {
       await createPurchase(toCreatePurchaseRequest(result.data)).unwrap();
-      onSaved();
+      onSaved("rawMaterial");
     } catch (error) {
       setServerErrors(
         getApiErrorMessages(error as Parameters<typeof getApiErrorMessages>[0]),
@@ -105,15 +179,61 @@ export default function PurchaseForm({ onClose, onSaved }: PurchaseFormProps) {
   return (
     <Modal
       title="Add purchase"
-      subtitle="Log raw-material purchases from one supplier and update stock"
+      subtitle={
+        kind === "fixedAsset"
+          ? "Log a machine or equipment bought outright"
+          : "Log raw-material purchases from one supplier and update stock"
+      }
       icon={ShoppingCart}
       onClose={onClose}
-      submitLabel="Save purchase"
+      submitLabel={kind === "fixedAsset" ? "Save asset" : "Save purchase"}
       onSubmit={submit}
       submitting={saving}
-      submitDisabled={!ready}
+      /* an asset needs no option lists, so only raw materials wait on them */
+      submitDisabled={kind === "rawMaterial" && !ready}
     >
-      {materialsQuery.isLoading ? (
+      {/* ---------- which kind of purchase ---------- */}
+      <div
+        role="group"
+        aria-label="Purchase type"
+        className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-lg sm:inline-grid sm:mb-5"
+        style={{ background: C.surface, border: `1px solid ${C.line}` }}
+      >
+        {KIND_OPTIONS.map((o) => {
+          const active = kind === o.value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => setKind(o.value)}
+              aria-pressed={active}
+              disabled={saving}
+              className="rounded-md px-2 py-1.5 min-h-11 text-[12px] font-semibold leading-tight transition-colors disabled:opacity-60 sm:min-h-9 sm:px-3.5 sm:text-xs"
+              style={{
+                fontFamily: FONT_BODY,
+                background: active ? C.brand : "transparent",
+                color: active ? C.ink900 : C.ink600,
+              }}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {kind === "fixedAsset" ? (
+        <>
+          <FixedAssetFields
+            values={asset}
+            onChange={setAssetField}
+            errorFor={(key) => assetIssues?.fields[key] || undefined}
+          />
+          <FormErrors
+            messages={[...(assetIssues?.form ?? []), ...assetServerErrors]}
+            title="This asset cannot be saved"
+          />
+        </>
+      ) : materialsQuery.isLoading ? (
         <div className="space-y-3" aria-busy="true" aria-label="Loading form">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-24 w-full" />

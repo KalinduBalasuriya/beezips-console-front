@@ -1,7 +1,5 @@
 import {
   SALES,
-  PRODUCTION_LOG,
-  EXPENSES,
   INCOME_PAYMENTS,
   INVENTORY,
   DISTRIBUTORS,
@@ -14,11 +12,7 @@ import type {
   SaleItem,
   InventoryCategory,
   InventoryItem,
-  MaterialUsage,
-  ProductionBatch,
-  ProductionDay,
   Sale,
-  SizeCounts,
 } from "./types";
 
 /**
@@ -27,16 +21,6 @@ import type {
  * each card.
  */
 
-/** Both sizes of a per-size count added together. */
-function bothSizes(counts: SizeCounts): number {
-  return counts.large + counts.small;
-}
-
-/** Bottles a batch row filled, across both sizes. */
-function batchBottles(batch: ProductionBatch): number {
-  return batch.large + batch.small;
-}
-
 /** A per-flavor map as a list: biggest holding first, zero rows left out. */
 function ranked(map: Map<string, FlavorBottles>): FlavorBottles[] {
   return [...map.values()]
@@ -44,23 +28,11 @@ function ranked(map: Map<string, FlavorBottles>): FlavorBottles[] {
     .sort((a, b) => b.large + b.small - (a.large + a.small));
 }
 
-/** SUM(produced bottles) WHERE production date is within the period. */
-export function bottlesProduced(range: DateRange): number {
-  return sumInPeriod(PRODUCTION_LOG, range, (day) =>
-    day.batches.reduce((sum, b) => sum + batchBottles(b), 0),
-  );
-}
-
 /** SUM(cash actually received) WHERE payment date is within the period.
  *  Reads income/payment records, not sales issued — a sale of 100,000 against
  *  which 60,000 was received contributes 60,000. */
 export function cashCollected(range: DateRange): number {
   return sumInPeriod(INCOME_PAYMENTS, range, (p) => p.amount);
-}
-
-/** SUM(expense amount) WHERE expense date is within the period. */
-export function totalExpenses(range: DateRange): number {
-  return sumInPeriod(EXPENSES, range, (e) => e.amount);
 }
 
 /** Value of sales issued in the period — the revenue side of profit & loss.
@@ -77,9 +49,10 @@ export interface ProfitLoss {
   net: number;
 }
 
-export function profitAndLoss(range: DateRange): ProfitLoss {
+/** The period's position. Expenses come from the API (getExpenses), so the
+ *  caller passes their total in; cash and sales are still read here. */
+export function profitAndLoss(range: DateRange, expenses: number): ProfitLoss {
   const collected = cashCollected(range);
-  const expenses = totalExpenses(range);
   return {
     cashCollected: collected,
     salesIssued: salesIssued(range),
@@ -362,29 +335,10 @@ export function distributorTrades(range?: DateRange): DistributorTrade[] {
     .sort((a, b) => b.netAmount - a.netAmount);
 }
 
-export function expensesInPeriod(range: DateRange) {
-  return EXPENSES.filter((e) => isWithin(e.date, range)).sort(
-    (a, b) => b.date.localeCompare(a.date) || b.id - a.id,
-  );
-}
-
 export function incomeInPeriod(range: DateRange) {
   return INCOME_PAYMENTS.filter((p) => isWithin(p.date, range)).sort(
     (a, b) => b.date.localeCompare(a.date) || b.id - a.id,
   );
-}
-
-/** Expense totals by category, largest first — drives the P&L breakdown. */
-export function expensesByCategory(
-  range: DateRange,
-): { category: string; amount: number }[] {
-  const totals = new Map<string, number>();
-  for (const e of expensesInPeriod(range)) {
-    totals.set(e.category, (totals.get(e.category) ?? 0) + e.amount);
-  }
-  return [...totals.entries()]
-    .map(([category, amount]) => ({ category, amount }))
-    .sort((a, b) => b.amount - a.amount);
 }
 
 /** Inventory filtered by category; `"All"` returns everything. */
@@ -478,112 +432,6 @@ export function combineFlavorBottles(lists: FlavorBottles[][]): FlavorBottles[] 
     }
   }
   return ranked(totals);
-}
-
-/* ---------- bottles produced, by size and flavor (spec §48.2) ---------- */
-
-export interface BottlesProduced {
-  large: number;
-  small: number;
-  total: number;
-}
-
-/** Per-flavor split of the bottles produced in a period. */
-export interface FlavorProduction {
-  flavor: string;
-  large: number;
-  small: number;
-}
-
-/** Empty bottles, lids and labels a production day consumed — each always the
- *  sum of its bottles produced, never a separate entry (spec §48.4). */
-export function dayConsumption(day: ProductionDay): {
-  bottles: number;
-  lids: number;
-  labels: number;
-} {
-  const bottles = day.batches.reduce((sum, b) => sum + bothSizes(b.emptyBottlesUsed), 0);
-  const lids = day.batches.reduce((sum, b) => sum + bothSizes(b.lidsUsed), 0);
-  const labels = day.batches.reduce((sum, b) => sum + bothSizes(b.labelsUsed), 0);
-  return { bottles, lids, labels };
-}
-
-/* ---------- one production day, broken down (production log table) ---------- */
-
-/** Fruit taken into one production day, grouped by flavor. */
-export interface DayFruitUsed {
-  /** kilograms across every flavor and size */
-  total: number;
-  byFlavor: { flavor: string; kg: number }[];
-}
-
-/**
- * Fruit consumed by a single day's batches. A flavor bottled at both sizes is
- * one row and so one entry, the fruit having been pulped before it was split
- * across bottle sizes; the map still groups, in case a day lists a flavor twice.
- */
-export function dayFruitUsed(day: ProductionDay): DayFruitUsed {
-  const totals = new Map<string, number>();
-  for (const batch of day.batches) {
-    totals.set(batch.flavor, (totals.get(batch.flavor) ?? 0) + batch.kg);
-  }
-  const byFlavor = [...totals.entries()]
-    .map(([flavor, kg]) => ({ flavor, kg }))
-    .sort((a, b) => b.kg - a.kg);
-  return { total: byFlavor.reduce((sum, f) => sum + f.kg, 0), byFlavor };
-}
-
-/** Bottles a single day produced, split by size. */
-export function dayBottlesBySize(day: ProductionDay): BottlesProduced {
-  let large = 0;
-  let small = 0;
-  for (const batch of day.batches) {
-    large += batch.large;
-    small += batch.small;
-  }
-  return { large, small, total: large + small };
-}
-
-/** The same day's bottles grouped by flavor then size, biggest run first. */
-export function dayBottlesByFlavor(day: ProductionDay): FlavorProduction[] {
-  const totals = new Map<string, FlavorProduction>();
-  for (const batch of day.batches) {
-    const entry = totals.get(batch.flavor) ?? { flavor: batch.flavor, large: 0, small: 0 };
-    entry.large += batch.large;
-    entry.small += batch.small;
-    totals.set(batch.flavor, entry);
-  }
-  return [...totals.values()].sort((a, b) => b.large + b.small - (a.large + a.small));
-}
-
-/**
- * Everything other than fruit that a production day drew from stock: the
- * packaging implied by the bottles produced (spec §48.4) followed by the
- * materials keyed in against the batch (spec §48.6).
- *
- * Empty bottles are two lines because they are two inventory items — a batch
- * draws on the stock matching the size it is bottling — while lids and labels
- * are one item each. Names match InventoryItem.name so a reader can take this
- * list straight to the Raw materials page. Lines that came to zero are left
- * out rather than shown as an empty draw.
- */
-export function dayMaterials(day: ProductionDay): MaterialUsage[] {
-  let largeBottles = 0;
-  let smallBottles = 0;
-  for (const batch of day.batches) {
-    largeBottles += batch.emptyBottlesUsed.large;
-    smallBottles += batch.emptyBottlesUsed.small;
-  }
-  const { lids, labels } = dayConsumption(day);
-
-  const packaging: MaterialUsage[] = [
-    { material: "Glass bottles (Large)", quantityUsed: largeBottles, unit: "pcs" },
-    { material: "Glass bottles (Small)", quantityUsed: smallBottles, unit: "pcs" },
-    { material: "Lids", quantityUsed: lids, unit: "pcs" },
-    { material: "Labels", quantityUsed: labels, unit: "pcs" },
-  ];
-
-  return [...packaging, ...day.materialsUsed].filter((m) => m.quantityUsed > 0);
 }
 
 /* ---------- finished juice in stock, by size and flavor ---------- */
