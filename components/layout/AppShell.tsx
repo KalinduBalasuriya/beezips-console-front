@@ -17,6 +17,7 @@ import PulpExtractionForm from "../modals/PulpExtractionForm";
 import IssueStockForm from "../modals/IssueStockForm";
 import ExpenseForm from "../modals/ExpenseForm";
 import IncomeForm from "../modals/IncomeForm";
+import DistributorForm from "../modals/DistributorForm";
 import Toast from "../ui/Toast";
 import type { ModalType } from "../../lib/types";
 
@@ -130,6 +131,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <IncomeForm
             onClose={closeModal}
             onSaved={() => save("Payment recorded")}
+          />
+        )}
+
+        {modal === "distributor" && (
+          <DistributorForm
+            onClose={closeModal}
+            onSaved={(name) => save(`${name} added`)}
           />
         )}
 

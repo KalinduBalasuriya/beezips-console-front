@@ -508,6 +508,22 @@ export const issueSchema = z
 
 export type IssueInput = z.input<typeof issueSchema>;
 
+/* ---------- Add distributor ---------- */
+
+export const distributorSchema = z.object({
+  name: requiredText("Enter the distributor's name."),
+  phone: z.string().optional(),
+  address: z.string().optional(),
+  /* left blank, the account opens at zero */
+  openingBalance: z
+    .union([z.string(), z.number()])
+    .transform((v) => (typeof v === "number" ? v : v.trim() === "" ? 0 : Number(v)))
+    .refine(Number.isFinite, "Enter the opening balance as a number."),
+});
+
+export type DistributorInput = z.input<typeof distributorSchema>;
+export type DistributorOutput = z.output<typeof distributorSchema>;
+
 /* ---------- turning a ZodError into something a form can render ---------- */
 
 export interface FormIssues {

@@ -23,6 +23,13 @@ export function distributorRoute(name: string): string {
   return `${ROUTES.distributors}/${encodeURIComponent(name)}`;
 }
 
+/** Profile route for a distributor the API knows, by its database id. The
+ *  name-based route above is kept for pages still built on the sales ledger,
+ *  which knows distributors only by name; the profile resolves those names. */
+export function distributorIdRoute(id: number): string {
+  return `${ROUTES.distributors}/${id}`;
+}
+
 /** That distributor's sales history — reached from "View sales" on the
  *  profile, rather than directly from a distributor's name. */
 export function distributorSalesRoute(name: string): string {

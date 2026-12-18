@@ -8,10 +8,13 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { name } = await params;
-  return { title: `Beezips | ${decodeURIComponent(name)}` };
+  const segment = decodeURIComponent(name);
+  /* an id says nothing to the reader; the name is only known once loaded */
+  return { title: /^\d+$/.test(segment) ? "Beezips | Distributor" : `Beezips | ${segment}` };
 }
 
 export default async function Page({ params }: PageProps) {
   const { name } = await params;
-  return <DistributorProfilePage distributorName={decodeURIComponent(name)} />;
+  /* the [name] segment is a distributor id, or a name from a ledger page */
+  return <DistributorProfilePage segment={decodeURIComponent(name)} />;
 }

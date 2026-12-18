@@ -11,6 +11,7 @@ export const TAG_TYPES = [
   "Expense",
   "FixedAsset",
   "Spending",
+  "Distributor",
 ] as const;
 
 /**

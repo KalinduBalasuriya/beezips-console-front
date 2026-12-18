@@ -157,6 +157,7 @@ export type ModalType =
   | "issue"
   | "expense"
   | "income"
+  | "distributor"
   | null;
 
 /** Inclusive ISO date range, e.g. month-to-date. */

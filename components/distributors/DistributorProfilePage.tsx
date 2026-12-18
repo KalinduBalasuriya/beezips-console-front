@@ -1,18 +1,57 @@
+"use client";
+
+import { useEffect } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Users, Receipt } from "lucide-react";
-import { DISTRIBUTORS } from "../../data/mockData";
 import { distributorTrade } from "../../lib/selectors";
-import { ROUTES, distributorSalesRoute } from "../../lib/routes";
+import { accountBalance } from "../../lib/distributor";
+import { ROUTES, distributorIdRoute, distributorSalesRoute } from "../../lib/routes";
+import {
+  useGetDistributorByIdQuery,
+  useGetDistributorsQuery,
+} from "../../store/api/distributorsApi";
+import type { DistributorDto } from "../../lib/api/types";
 import { money, qty as fmtQty, fullDate, EMPTY_VALUE } from "../../lib/format";
 import { C, FONT_BODY, FONT_HEAD, FONT_MONO } from "../../lib/theme";
 import PageHeader from "../ui/PageHeader";
 import BalancePill from "../ui/BalancePill";
-import { EmptyState } from "../ui/States";
+import { EmptyState, ErrorState, Skeleton } from "../ui/States";
 import HoverBreakdown, { type BreakdownRow } from "../ui/HoverBreakdown";
 import type { FlavorBottles } from "../../lib/selectors";
 
 interface DistributorProfilePageProps {
-  distributorName: string | null;
+  /** the route segment: a database id, or a distributor's name from a page
+   *  still built on the sales ledger */
+  segment: string;
+}
+
+const PAGE = "px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-7";
+
+/** The page frame shown before a distributor's account is known. */
+function ProfileFrame({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className={PAGE}>
+      <PageHeader
+        icon={Users}
+        title={title}
+        backHref={ROUTES.distributors}
+        backLabel="Back to distributors"
+      />
+      {children}
+    </div>
+  );
+}
+
+function ProfileLoading() {
+  return (
+    <div className="space-y-3" aria-busy="true" aria-label="Loading distributor">
+      <Skeleton className="h-16 w-full" />
+      <Skeleton className="h-28 w-full" />
+      <Skeleton className="h-28 w-full" />
+    </div>
+  );
 }
 
 /**
@@ -23,32 +62,96 @@ interface DistributorProfilePageProps {
  * landing view — this page answers "who is this account and where does it
  * stand", which a transaction table buries.
  */
-export default function DistributorProfilePage({
-  distributorName,
-}: DistributorProfilePageProps) {
-  const dist = DISTRIBUTORS.find((d) => d.name === distributorName);
+export default function DistributorProfilePage({ segment }: DistributorProfilePageProps) {
+  return /^\d+$/.test(segment) ? (
+    <ProfileById id={Number(segment)} />
+  ) : (
+    <ResolveByName name={segment} />
+  );
+}
 
+/**
+ * A name link from a ledger page (sales, income, bottle movements): find the
+ * distributor in the API's list and move to its id route, so every profile
+ * is read from GET /distributors/{id}.
+ */
+function ResolveByName({ name }: { name: string }) {
+  const router = useRouter();
+  const { data, isLoading, isError, isFetching, refetch } = useGetDistributorsQuery();
+  const match = data?.find((d) => d.name === name);
+
+  useEffect(() => {
+    if (match) router.replace(distributorIdRoute(match.id));
+  }, [match, router]);
+
+  return (
+    <ProfileFrame title={name}>
+      {isLoading || match ? (
+        <ProfileLoading />
+      ) : isError && !isFetching ? (
+        <ErrorState message="Could not load this distributor." onRetry={() => refetch()} />
+      ) : (
+        <EmptyState message="No such distributor." />
+      )}
+    </ProfileFrame>
+  );
+}
+
+function ProfileById({ id }: { id: number }) {
+  const { data: dist, isLoading, isError, isFetching, error, refetch } =
+    useGetDistributorByIdQuery(id);
+
+  if (isLoading) {
+    return (
+      <ProfileFrame title="Distributor">
+        <ProfileLoading />
+      </ProfileFrame>
+    );
+  }
+  if (isError && !isFetching) {
+    const notFound = typeof error === "object" && "status" in error && error.status === 404;
+    return (
+      <ProfileFrame title="Distributor">
+        {notFound ? (
+          <EmptyState message="No such distributor." />
+        ) : (
+          <ErrorState message="Could not load this distributor." onRetry={() => refetch()} />
+        )}
+      </ProfileFrame>
+    );
+  }
   if (!dist) {
     return (
-      <div className="px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-7">
-        <PageHeader
-          icon={Users}
-          title={distributorName ?? "Distributor"}
-          backHref={ROUTES.distributors}
-          backLabel="Back to distributors"
-        />
+      <ProfileFrame title="Distributor">
         <EmptyState message="No such distributor." />
-      </div>
+      </ProfileFrame>
     );
   }
 
+  return <DistributorProfile dist={dist} />;
+}
+
+function DistributorProfile({ dist }: { dist: DistributorDto }) {
   const trade = distributorTrade(dist.name);
+  const balance = accountBalance(trade.balance, dist.openingBalance);
 
   /* identity first, then the money — the order staff read them in */
   const details = [
     { label: "Distributor ID", value: `#${dist.id}` },
     { label: "Name", value: dist.name },
-    { label: "Joined", value: fullDate(dist.joined) },
+    { label: "Phone", value: dist.phone || EMPTY_VALUE },
+    { label: "Address", value: dist.address || EMPTY_VALUE },
+    { label: "Status", value: dist.isActive ? "Active" : "Inactive" },
+    /* in the API's sign: positive was owed to us, negative was owed to them */
+    {
+      label: "Opening balance",
+      value:
+        dist.openingBalance > 0
+          ? `Due ${money(dist.openingBalance)}`
+          : dist.openingBalance < 0
+            ? `Exceed ${money(-dist.openingBalance)}`
+            : EMPTY_VALUE,
+    },
     {
       label: "Last activity",
       value: trade.lastActivity ? fullDate(trade.lastActivity) : EMPTY_VALUE,
@@ -130,7 +233,7 @@ export default function DistributorProfilePage({
   ];
 
   return (
-    <div className="px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-7">
+    <div className={PAGE}>
       <PageHeader
         icon={Users}
         title={dist.name}
@@ -173,14 +276,14 @@ export default function DistributorProfilePage({
             className="text-[11px] mt-0.5 sm:text-xs"
             style={{ color: C.ink600 }}
           >
-            {trade.balance < 0
+            {balance < 0
               ? "This distributor owes us."
-              : trade.balance > 0
+              : balance > 0
                 ? "This distributor has paid ahead."
                 : "Nothing outstanding either way."}
           </p>
         </div>
-        <BalancePill balance={trade.balance} className="px-3 py-1.5 text-xs" />
+        <BalancePill balance={balance} className="px-3 py-1.5 text-xs" />
       </div>
 
       {/* ---------- identity ---------- */}

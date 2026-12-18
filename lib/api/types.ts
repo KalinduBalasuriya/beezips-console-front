@@ -268,6 +268,30 @@ export interface GetProductionsArgs {
   to: string;
 }
 
+/** POST /distributors — a new distributor account. */
+export interface CreateDistributorRequest {
+  name: string;
+  phone: string | null;
+  address: string | null;
+  /** what the account stood at when it was brought into the system */
+  openingBalance: number;
+}
+
+/** 201 response of POST /distributors */
+export interface CreateDistributorResponse {
+  distributorId: number;
+}
+
+/** GET /distributors — one entry per distributor. */
+export interface DistributorDto {
+  id: number;
+  name: string;
+  phone: string;
+  address: string | null;
+  openingBalance: number;
+  isActive: boolean;
+}
+
 /** RFC 7807 problem details, as returned by the API's exception handler.
  *  `errors` is a list of messages for a validation failure (400). */
 export interface ProblemDetails {
