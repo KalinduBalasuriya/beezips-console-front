@@ -96,7 +96,7 @@ export const productionsApi = baseApi.injectEndpoints({
       query: (body) => ({ url: "/productions", method: "POST", body }),
       /* the production list is stale once one saves. The selectable
          raw-material lists hold no stock levels, so they are left alone. */
-      invalidatesTags: [{ type: "Production", id: "LIST" }],
+      invalidatesTags: [{ type: "Production", id: "LIST" }, "CostReport", "ProfitAndLoss"],
     }),
   }),
 });

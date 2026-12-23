@@ -18,7 +18,7 @@ export function toCreatePurchaseRequest(purchase: PurchaseOutput): CreatePurchas
 
   return {
     purchaseDate: purchase.date,
-    supplierName: purchase.supplier,
+    supplierName: optionalText(purchase.supplier),
     invoiceNo: optionalText(purchase.invoice),
     notes: optionalText(purchase.notes),
     totalAmount: cents(items.reduce((sum, item) => sum + item.lineTotal, 0)),

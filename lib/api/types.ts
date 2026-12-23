@@ -292,6 +292,190 @@ export interface DistributorDto {
   isActive: boolean;
 }
 
+/** GET /distributors/{id}/account?asOf=yyyy-mm-dd */
+export interface GetDistributorAccountArgs {
+  distributorId: number;
+  /** ISO date, yyyy-mm-dd (DateOnly) */
+  asOf: string;
+}
+
+/** Response of GET /distributors/{id}/account: where the account stands on
+ *  `asOf`. Unlike the app's balances (lib/balance.ts), the API's balance is
+ *  positive when the distributor owes us. */
+export interface DistributorAccountDto {
+  distributorId: number;
+  name: string;
+  /** ISO date, yyyy-mm-dd (DateOnly) */
+  asOf: string;
+  openingBalance: number;
+  totalIssued: number;
+  totalPaid: number;
+  totalEmpties: number;
+  totalReturns: number;
+  balance: number;
+  /** e.g. "Due" */
+  status: string;
+  /** small-bottle unit price of the last issue up to `asOf`; null if none */
+  lastSmallUnitPrice: number | null;
+  /** large-bottle unit price of the last issue up to `asOf`; null if none */
+  lastLargeUnitPrice: number | null;
+}
+
+/** GET /cost-reports/monthly?year=2026&month=12 */
+export interface GetMonthlyCostReportArgs {
+  year: number;
+  /** 1–12 */
+  month: number;
+}
+
+/** One cost within a group, e.g. "Sugar" under "Materials used". */
+export interface CostLineDto {
+  name: string;
+  amount: number;
+  /** share of the month's total cost, 0–100 */
+  percentage: number;
+}
+
+/** A group of costs, e.g. "Materials used", "Expenses", "Depreciation". */
+export interface CostGroupDto {
+  name: string;
+  amount: number;
+  /** share of the month's total cost, 0–100 */
+  percentage: number;
+  lines: CostLineDto[];
+}
+
+/** Response of GET /cost-reports/monthly: where the month's money went. */
+export interface MonthlyCostReportDto {
+  year: number;
+  month: number;
+  totalCost: number;
+  groups: CostGroupDto[];
+}
+
+/** GET /profit-and-loss/monthly?year=2026&month=12 */
+export interface GetMonthlyProfitAndLossArgs {
+  year: number;
+  /** 1–12 */
+  month: number;
+}
+
+/** A bottle size as the API spells it (the BottleSize enum). */
+export type ApiBottleSize = "Small" | "Large";
+
+/** One flavor at one size within a month's sales. */
+export interface ProductSalesLineDto {
+  flavorId: number;
+  flavorName: string;
+  bottleSize: ApiBottleSize;
+  bottlesIssued: number;
+  grossSales: number;
+  bottlesReturned: number;
+  /** value of the bottles returned */
+  returns: number;
+  /** grossSales − returns; negative when more came back than went out */
+  netSales: number;
+  costOfBottlesSold: number;
+  grossProfit: number;
+}
+
+/** Response of GET /profit-and-loss/monthly: the month's income statement. */
+export interface MonthlyProfitAndLossDto {
+  year: number;
+  month: number;
+  grossSales: number;
+  returns: number;
+  netSales: number;
+  costOfBottlesSold: number;
+  grossProfit: number;
+  /** gross profit as a share of net sales, e.g. 34.93 */
+  grossMarginPercent: number;
+  /** percentages here are of net sales, not of total cost */
+  expenses: CostGroupDto;
+  depreciation: CostGroupDto;
+  /** expenses + depreciation */
+  totalOverheads: number;
+  netProfit: number;
+  /** net profit as a share of net sales; negative for a loss */
+  netMarginPercent: number;
+  salesByProduct: ProductSalesLineDto[];
+}
+
+/** One flavor on a stock issue, both sizes together. */
+export interface CreateStockIssueFlavorRequest {
+  flavorId: number;
+  smallQty: number;
+  largeQty: number;
+}
+
+/** POST /stock-issues — bottles leaving the store for a distributor. */
+export interface CreateStockIssueRequest {
+  distributorId: number;
+  /** ISO date, yyyy-mm-dd (DateOnly) */
+  issueDate: string;
+  smallUnitPrice: number;
+  largeUnitPrice: number;
+  notes: string | null;
+  /** small bottles × small rate + large bottles × large rate */
+  totalAmount: number;
+  flavors: CreateStockIssueFlavorRequest[];
+}
+
+/** Response of POST /stock-issues. */
+export interface StockIssueResultDto {
+  id: number;
+  /** what the distributor is charged for the issue */
+  totalAmount: number;
+  /** what the issued bottles cost to produce */
+  costOfBottles: number;
+}
+
+/** One payment within an income. */
+export interface CreateIncomePaymentRequest {
+  paymentMethod: ApiPaymentMethod;
+  amount: number;
+  paymentReference: string | null;
+}
+
+/** Why filled bottles came back. UNSOLD: good bottles that go back into
+ *  finished stock. EXPIRED: expired, damaged or otherwise faulty, written off.
+ *  Both are credited at the distributor's last issue price for the size. */
+export type ReturnCondition = "UNSOLD" | "EXPIRED";
+
+/** Filled bottles of one flavor brought back in one condition, both sizes
+ *  together. A flavor may appear once per condition, never twice in one;
+ *  the quantities cannot both be 0. */
+export interface CreateIncomeReturnRequest {
+  flavorId: number;
+  condition: ReturnCondition;
+  smallQty: number;
+  largeQty: number;
+}
+
+/** POST /incomes — what a distributor settled with: payments, returned
+ *  bottles and empties. */
+export interface CreateIncomeRequest {
+  distributorId: number;
+  /** ISO date, yyyy-mm-dd (DateOnly) */
+  incomeDate: string;
+  notes: string | null;
+  payments: CreateIncomePaymentRequest[];
+  emptySmallQty: number;
+  emptySmallUnitPrice: number;
+  emptyLargeQty: number;
+  emptyLargeUnitPrice: number;
+  returnedBottles: CreateIncomeReturnRequest[];
+  /** payments + empties at their rates + returned bottles at the last unit
+   *  price they were issued at (from GET /distributors/{id}/account) */
+  totalCredit: number;
+}
+
+/** Response of POST /incomes. */
+export interface IncomeResultDto {
+  id: number;
+  totalCredit: number;
+}
+
 /** RFC 7807 problem details, as returned by the API's exception handler.
  *  `errors` is a list of messages for a validation failure (400). */
 export interface ProblemDetails {

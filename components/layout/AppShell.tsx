@@ -118,7 +118,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
         {modal === "issue" && (
           <IssueStockForm
             onClose={closeModal}
-            onSaved={() => save("Stock issued to distributor")}
+            onSaved={(result) =>
+              save(`Stock issued · ${result.totalAmount.toLocaleString("en-LK", {
+                maximumFractionDigits: 2,
+              })}Rs`)
+            }
           />
         )}
         {modal === "expense" && (
@@ -130,7 +134,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
         {modal === "income" && (
           <IncomeForm
             onClose={closeModal}
-            onSaved={() => save("Payment recorded")}
+            onSaved={(result) =>
+              save(`Payment recorded · ${result.totalCredit.toLocaleString("en-LK", {
+                maximumFractionDigits: 2,
+              })}Rs credited`)
+            }
           />
         )}
 

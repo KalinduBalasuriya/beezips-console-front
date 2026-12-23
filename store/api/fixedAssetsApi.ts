@@ -23,7 +23,7 @@ export const fixedAssetsApi = baseApi.injectEndpoints({
     createFixedAsset: build.mutation<CreateFixedAssetResponse, CreateFixedAssetRequest>({
       query: (body) => ({ url: "/fixed-assets", method: "POST", body }),
       /* the asset list and the spending totals are stale once one saves */
-      invalidatesTags: [{ type: "FixedAsset", id: "LIST" }, "Spending"],
+      invalidatesTags: [{ type: "FixedAsset", id: "LIST" }, "Spending", "CostReport", "ProfitAndLoss"],
     }),
   }),
 });

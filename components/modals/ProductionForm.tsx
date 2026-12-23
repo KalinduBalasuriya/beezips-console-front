@@ -10,6 +10,7 @@ import {
   validate,
   type FormIssues,
 } from "../../lib/schemas";
+import { newRowKey, prependRow, type Keyed } from "../../lib/rowKey";
 import { getApiErrorMessages } from "../../lib/api/errors";
 import { toISODate } from "../../lib/period";
 import { qty as fmtQty } from "../../lib/format";
@@ -36,9 +37,13 @@ interface ProductionFormProps {
   onSaved: () => void;
 }
 
+/** A flavor row with its React key (see lib/rowKey.ts). */
+type RowInput = Keyed<ProductionRowInput>;
+
 /* a new row starts with no flavor chosen, so the operator picks one rather
    than saving whichever happened to be first in the list */
-const emptyRow = (): ProductionRowInput => ({
+const emptyRow = (): RowInput => ({
+  key: newRowKey(),
   flavorId: "",
   kg: "",
   largeBottles: "",
@@ -71,7 +76,7 @@ export default function ProductionForm({
   const materialsQuery = useGetSelectableRawMaterialsQuery("production");
   const [createProduction, { isLoading: saving }] = useCreateProductionMutation();
 
-  const [rows, setRows] = useState<ProductionRowInput[]>([emptyRow()]);
+  const [rows, setRows] = useState<RowInput[]>(() => [emptyRow()]);
   const [date, setDate] = useState(() => toISODate(new Date()));
   const [notes, setNotes] = useState("");
   /* problems stay hidden until the first save attempt, so a half-typed row
@@ -90,9 +95,18 @@ export default function ProductionForm({
     materialOptions.map((m) => [m.id, m]),
   );
 
-  const addRow = () => setRows([...rows, emptyRow()]);
-  const removeRow = (i: number) => setRows(rows.filter((_, idx) => idx !== i));
-  const updateRow = (i: number, patch: Partial<ProductionRowInput>) =>
+  /* a new flavor goes first, beside the Add button. Row positions shift
+     either way, so per-row messages are cleared rather than left on the
+     wrong row. */
+  const addRow = () => {
+    setRows(prependRow(rows, emptyRow()));
+    setIssues(null);
+  };
+  const removeRow = (i: number) => {
+    setRows(rows.filter((_, idx) => idx !== i));
+    setIssues(null);
+  };
+  const updateRow = (i: number, patch: Partial<RowInput>) =>
     setRows(rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
 
   const addMaterial = (i: number) =>
@@ -234,7 +248,7 @@ export default function ProductionForm({
               const error = firstIssue(`rows.${i}.`, `rows.${i}.materials.`);
               return (
                 <div
-                  key={i}
+                  key={row.key}
                   className="rounded-lg p-2.5 sm:p-3"
                   style={{ border: `1px solid ${C.line}` }}
                 >

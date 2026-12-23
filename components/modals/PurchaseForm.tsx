@@ -27,6 +27,7 @@ import TextInput from "../ui/TextInput";
 import Select from "../ui/Select";
 import { ErrorState, Skeleton } from "../ui/States";
 import FormErrors from "./FormErrors";
+import { newRowKey, prependRow, type Keyed } from "../../lib/rowKey";
 
 /** Raw materials go into stock; machinery & equipment is a fixed asset whose
  *  cost is written off over its useful life. Each saves to its own endpoint. */
@@ -45,9 +46,13 @@ interface PurchaseFormProps {
   onSaved: (kind: PurchaseKind) => void;
 }
 
+/** A material line with its React key (see lib/rowKey.ts). */
+type ItemInput = Keyed<PurchaseItemInput>;
+
 /* a new line starts with no material chosen, so staff pick one rather than
    saving whichever happened to be first in the list */
-const emptyItem = (): PurchaseItemInput => ({
+const emptyItem = (): ItemInput => ({
+  key: newRowKey(),
   rawMaterialId: "",
   quantity: "",
   unitPrice: "",
@@ -127,7 +132,7 @@ export default function PurchaseForm({
   const [supplier, setSupplier] = useState("");
   const [invoice, setInvoice] = useState("");
   const [notes, setNotes] = useState("");
-  const [items, setItems] = useState<PurchaseItemInput[]>([emptyItem()]);
+  const [items, setItems] = useState<ItemInput[]>(() => [emptyItem()]);
   /* hidden until the first save attempt, so a half-typed line isn't scolded */
   const [issues, setIssues] = useState<FormIssues | null>(null);
   /* what the API rejected the last save with; cleared on the next attempt */
@@ -140,13 +145,18 @@ export default function PurchaseForm({
   const clearIssue = (key: string) =>
     setIssues((i) => (i ? { ...i, fields: { ...i.fields, [key]: "" } } : i));
 
-  const addItem = () => setItems([...items, emptyItem()]);
+  /* a new line goes first, beside the Add button; line indexes shift, so
+     stale per-line messages would land on the wrong line */
+  const addItem = () => {
+    setItems(prependRow(items, emptyItem()));
+    setIssues(null);
+  };
   const removeItem = (i: number) => {
     setItems(items.filter((_, idx) => idx !== i));
     /* line indexes shift, so stale per-line messages would land on the wrong line */
     setIssues(null);
   };
-  const updateItem = (i: number, patch: Partial<PurchaseItemInput>) => {
+  const updateItem = (i: number, patch: Partial<ItemInput>) => {
     setItems(items.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
     for (const key of Object.keys(patch)) clearIssue(`items.${i}.${key}`);
   };
@@ -259,7 +269,7 @@ export default function PurchaseForm({
         <>
           {/* ---------- shared by every line on this invoice ---------- */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
-            <Field label="Supplier" error={issues?.fields.supplier || undefined}>
+            <Field label="Supplier (optional)" error={issues?.fields.supplier || undefined}>
               <TextInput
                 type="text"
                 placeholder="Supplier name"
@@ -321,7 +331,7 @@ export default function PurchaseForm({
               const unit = material ? UNIT_LABEL[material.unit] : undefined;
               return (
                 <div
-                  key={i}
+                  key={item.key}
                   className="rounded-lg p-2.5 sm:p-3"
                   style={{ border: `1px solid ${C.line}` }}
                 >

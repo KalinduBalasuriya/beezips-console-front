@@ -18,9 +18,14 @@ export interface BottleLineInput {
   bottles: string;
 }
 
+/** What the arithmetic below reads from a line: its size and its count, not
+ *  how the flavor is identified — a name in Record Payment, an API id in
+ *  Issue Stock. */
+export type SizedLine = Pick<BottleLineInput, "bottleSize" | "bottles">;
+
 /** A set of lines with the rate for each size, as a form holds it. */
 export interface BottleLineInputs {
-  lines: BottleLineInput[];
+  lines: SizedLine[];
   largePrice: string | number;
   smallPrice: string | number;
 }
@@ -35,12 +40,12 @@ export interface LineTotals {
 }
 
 /** Bottles on one line, ignoring anything not yet typed. */
-export function lineBottles(line: BottleLineInput): number {
+export function lineBottles(line: SizedLine): number {
   return Math.max(0, Math.floor(Number(line.bottles) || 0));
 }
 
 /** Bottles across the lines, or just the lines of one size. */
-export function countBottles(lines: BottleLineInput[], size?: BottleSize): number {
+export function countBottles(lines: SizedLine[], size?: BottleSize): number {
   return lines.reduce(
     (sum, line) => (size && line.bottleSize !== size ? sum : sum + lineBottles(line)),
     0,
@@ -49,7 +54,7 @@ export function countBottles(lines: BottleLineInput[], size?: BottleSize): numbe
 
 /** Whether any line carries a given size — what makes that size's rate
  *  relevant. A set of small bottles alone never asks for a large rate. */
-export function hasSize(lines: BottleLineInput[], size: BottleSize): boolean {
+export function hasSize(lines: SizedLine[], size: BottleSize): boolean {
   return lines.some((line) => line.bottleSize === size);
 }
 

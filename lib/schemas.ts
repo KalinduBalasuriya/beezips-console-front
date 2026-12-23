@@ -1,6 +1,4 @@
 import { z } from "zod";
-import { DISTRIBUTORS } from "../data/mockData";
-import { bottlesByFlavor, finishedItemName, finishedStockFor } from "./issue";
 import { toISODate } from "./period";
 import type { BottleSize, PaymentMethod } from "./types";
 
@@ -64,17 +62,6 @@ const businessDate = z
   .min(1, "Choose a date.")
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date.")
   .refine((v) => v <= toISODate(new Date()), "The date cannot be in the future.");
-
-/* ---------- bottle lines, shared by Issue Stock and Record Payment ---------- */
-
-/** One flavor at one bottle size: "200 Tamarind small bottles". Both forms
- *  describe their quantities this way, going out and coming back. */
-const bottleLine = (message: string) =>
-  z.object({
-    flavor: requiredText("Choose a flavor."),
-    bottleSize: z.enum(["LARGE", "SMALL"], { message: "Choose a bottle size." }),
-    bottles: positiveCount(message),
-  });
 
 /** A per-bottle rate. Only required for a size the form actually contains, so
  *  it is parsed here and judged in each schema's refinement. Blank lands on 0,
@@ -233,58 +220,110 @@ export type ExpenseOutput = z.output<typeof expenseSchema>;
 
 /* ---------- Record distributor payment ---------- */
 
+/** One payment within an income: part cash and part cheque are two rows. */
+const incomePayment = z.object({
+  method: z.enum(PAYMENT_METHODS, { message: "Choose a payment method." }),
+  amount: positiveNumber("Enter the amount received."),
+  reference: z.string().optional(),
+});
+
+/** One flavor of returned filled bottles, both sizes on the row. The flavor
+ *  may be left unchosen (0) and both counts blank: such a row is skipped
+ *  when the request is built, not rejected. */
+const returnRow = z.object({
+  flavorId: z
+    .union([z.string(), z.number()])
+    .transform((v) => (v === "" ? 0 : Number(v))),
+  smallQty: optionalCount("Enter the small bottles as a whole number."),
+  largeQty: optionalCount("Enter the large bottles as a whole number."),
+});
+
+type ReturnRow = z.output<typeof returnRow>;
+
+/** Whether a return row says anything: a flavor with some bottles. */
+export const isFilledReturn = (row: ReturnRow) =>
+  row.flavorId > 0 && (row.smallQty > 0 || row.largeQty > 0);
+
+/** Within one section a flavor is listed once, and bottles need a flavor. */
+function checkReturnRows(rows: ReturnRow[], path: string, ctx: z.RefinementCtx) {
+  const seen = new Set<number>();
+  rows.forEach((row, index) => {
+    const hasBottles = row.smallQty > 0 || row.largeQty > 0;
+    if (row.flavorId <= 0) {
+      if (hasBottles) {
+        ctx.addIssue({ code: "custom", path: [path, index, "flavorId"], message: "Choose a flavor." });
+      }
+      return;
+    }
+    if (seen.has(row.flavorId)) {
+      ctx.addIssue({
+        code: "custom",
+        path: [path, index, "flavorId"],
+        message: "This flavor is already listed in this section — combine the rows.",
+      });
+    }
+    seen.add(row.flavorId);
+  });
+}
+
 /**
- * A payment settles for stock already taken, and the bottles that came back
- * with it are recorded here — per flavor and size, credited at a rate per size.
- * Returns are optional: a distributor may arrive with money and nothing else.
+ * What a distributor settles with in one visit: any number of payments, the
+ * filled bottles they bring back — unsold (back to stock) and expired or
+ * damaged (written off), each credited at the last unit price issued to them
+ * — and empty bottles handed in for a credit. Each part is optional, but the
+ * visit must credit something. Mirrors POST /incomes (see lib/income.ts).
  */
 export const incomeSchema = z
   .object({
     date: businessDate,
-    distributorId: z.coerce
-      .number()
-      .refine((id) => DISTRIBUTORS.some((d) => d.id === id), "Choose a distributor."),
-    amount: positiveNumber("Enter the amount received."),
-    returns: z.array(bottleLine("Enter the bottles returned.")),
-    largePrice: rate,
-    smallPrice: rate,
-    method: z.enum(PAYMENT_METHODS, { message: "Choose a payment method." }),
-    reference: z.string().optional(),
+    /* an active distributor from GET /distributors */
+    distributorId: selectedId("Choose a distributor."),
+    payments: z.array(incomePayment),
+    unsoldReturns: z.array(returnRow),
+    expiredReturns: z.array(returnRow),
+    emptySmallQty: optionalCount("Enter the small empties as a whole number."),
+    emptySmallPrice: rate,
+    emptyLargeQty: optionalCount("Enter the large empties as a whole number."),
+    emptyLargePrice: rate,
     notes: z.string().optional(),
   })
-  .superRefine((payment, ctx) => {
-    /* the same flavor at the same size twice would double-count the credit */
-    const seen = new Set<string>();
-    payment.returns.forEach((line, index) => {
-      const key = `${line.flavor}__${line.bottleSize}`;
-      if (seen.has(key)) {
+  .superRefine((income, ctx) => {
+    /* what a distributor is holding is checked by the API, which knows it;
+       the same flavor may be in both sections, never twice in one */
+    checkReturnRows(income.unsoldReturns, "unsoldReturns", ctx);
+    checkReturnRows(income.expiredReturns, "expiredReturns", ctx);
+
+    /* empties are credited per bottle, so a count needs its rate */
+    const empties = [
+      { qty: income.emptySmallQty, price: income.emptySmallPrice, key: "emptySmallPrice", label: "small" },
+      { qty: income.emptyLargeQty, price: income.emptyLargePrice, key: "emptyLargePrice", label: "large" },
+    ];
+    for (const e of empties) {
+      if (e.qty > 0 && !(Number.isFinite(e.price) && e.price > 0)) {
         ctx.addIssue({
           code: "custom",
-          path: ["returns", index, "flavor"],
-          message: `${line.flavor} (${line.bottleSize === "LARGE" ? "Large" : "Small"}) is already listed — combine the rows.`,
+          path: [e.key],
+          message: `Enter the rate per empty ${e.label} bottle.`,
         });
       }
-      seen.add(key);
-    });
+    }
 
-    /* the rate is per size, so one blank rate invalidates every line of it.
-       What a distributor is holding is deliberately not checked: bottles come
-       back before the paperwork catches up, and staff must be able to record
-       what physically arrived. */
-    for (const group of SIZE_RULES) {
-      if (!payment.returns.some((line) => line.bottleSize === group.size)) continue;
-
-      if (!(Number.isFinite(payment[group.rateKey]) && payment[group.rateKey] > 0)) {
-        ctx.addIssue({
-          code: "custom",
-          path: [group.rateKey],
-          message: `Enter the rate per ${group.label} bottle.`,
-        });
-      }
+    if (
+      income.payments.length === 0 &&
+      !income.unsoldReturns.some(isFilledReturn) &&
+      !income.expiredReturns.some(isFilledReturn) &&
+      income.emptySmallQty === 0 &&
+      income.emptyLargeQty === 0
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Add a payment, returned bottles or empty bottles.",
+      });
     }
   });
 
 export type IncomeInput = z.input<typeof incomeSchema>;
+export type IncomeOutput = z.output<typeof incomeSchema>;
 
 /* ---------- Add purchase ---------- */
 
@@ -298,7 +337,8 @@ export type IncomeInput = z.input<typeof incomeSchema>;
 export const purchaseSchema = z
   .object({
     date: businessDate,
-    supplier: requiredText("Enter the supplier."),
+    /* optional, as SupplierName is nullable on CreatePurchaseRequest */
+    supplier: z.string().optional(),
     invoice: z.string().optional(),
     items: z
       .array(
@@ -432,13 +472,24 @@ export type PulpExtractionOutput = z.output<typeof pulpExtractionSchema>;
 
 /* ---------- Issue stock to a distributor ---------- */
 
+/** One flavor issued, both sizes on the row, the way Add Production takes
+ *  them: either size may be left blank, but not both. The flavor is an id
+ *  from GET /flavors, held as the select's string value. */
+const issueRow = z.object({
+  flavorId: selectedId("Choose a flavor."),
+  largeBottles: optionalCount("Enter the large bottles as a whole number."),
+  smallBottles: optionalCount("Enter the small bottles as a whole number."),
+});
+
+/** Which of a row's two counts belongs to a size. */
+const ISSUE_ROW_COUNT = { LARGE: "largeBottles", SMALL: "smallBottles" } as const;
+
 export const issueSchema = z
   .object({
     date: businessDate,
-    distributorId: z.coerce
-      .number()
-      .refine((id) => DISTRIBUTORS.some((d) => d.id === id), "Choose a distributor."),
-    rows: z.array(bottleLine("Enter the bottles issued.")),
+    /* an active distributor from GET /distributors */
+    distributorId: selectedId("Choose a distributor."),
+    rows: z.array(issueRow),
     largePrice: rate,
     smallPrice: rate,
     notes: z.string().optional(),
@@ -450,33 +501,31 @@ export const issueSchema = z
       ctx.addIssue({ code: "custom", message: "Add at least one flavor." });
     }
 
-    /* the same flavor at the same size twice would double-count the issue */
-    const seen = new Set<string>();
+    const seen = new Set<number>();
     issue.rows.forEach((row, index) => {
-      const key = `${row.flavor}__${row.bottleSize}`;
-      if (seen.has(key)) {
+      if (row.largeBottles === 0 && row.smallBottles === 0) {
         ctx.addIssue({
           code: "custom",
-          path: ["rows", index, "flavor"],
-          message: `${row.flavor} (${row.bottleSize === "LARGE" ? "Large" : "Small"}) is already listed — combine the rows.`,
+          path: ["rows", index, "largeBottles"],
+          message: "Enter the large or small bottles issued.",
         });
       }
-      seen.add(key);
+      /* one row per flavor: a second would double-count it */
+      if (seen.has(row.flavorId)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["rows", index, "flavorId"],
+          message: "This flavor is already listed — combine the rows.",
+        });
+      }
+      seen.add(row.flavorId);
     });
 
+    /* the rate is per size, so one blank rate invalidates every row of it; an
+       issue of small bottles alone is complete without a large rate. Stock
+       levels are checked by the API, which owns them. */
     for (const group of SIZE_RULES) {
-      /* an issue of small bottles alone is complete without a large rate */
-      const required = bottlesByFlavor(
-        issue.rows.map((r) => ({
-          flavor: r.flavor,
-          bottleSize: r.bottleSize,
-          bottles: String(r.bottles),
-        })),
-        group.size,
-      );
-      if (required.size === 0) continue;
-
-      /* the rate is per size, so one blank rate invalidates every row of it */
+      if (!issue.rows.some((r) => r[ISSUE_ROW_COUNT[group.size]] > 0)) continue;
       if (!(Number.isFinite(issue[group.rateKey]) && issue[group.rateKey] > 0)) {
         ctx.addIssue({
           code: "custom",
@@ -484,29 +533,11 @@ export const issueSchema = z
           message: `Enter the rate per ${group.label} bottle.`,
         });
       }
-
-      /* stock check — you cannot issue bottles that were never bottled */
-      for (const [flavor, needed] of required) {
-        if (needed <= 0) continue;
-        const item = finishedStockFor(flavor, group.size);
-        if (!item) {
-          ctx.addIssue({
-            code: "custom",
-            message: `${finishedItemName(flavor)} (${group.sizeLabel}) is not in the inventory register.`,
-          });
-          continue;
-        }
-        if (needed > item.qty) {
-          ctx.addIssue({
-            code: "custom",
-            message: `Not enough ${item.name} (${group.sizeLabel}): ${needed.toLocaleString()} bottles needed, ${item.qty.toLocaleString()} in stock.`,
-          });
-        }
-      }
     }
   });
 
 export type IssueInput = z.input<typeof issueSchema>;
+export type IssueOutput = z.output<typeof issueSchema>;
 
 /* ---------- Add distributor ---------- */
 
