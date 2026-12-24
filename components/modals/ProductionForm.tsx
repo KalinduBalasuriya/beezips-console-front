@@ -139,6 +139,9 @@ export default function ProductionForm({
 
   const consumption = batchConsumption(rows);
 
+  /* each flavor once: one already on a row is not offered on another */
+  const chosen = new Set(rows.map((r) => r.flavorId).filter(Boolean));
+
   const submit = async () => {
     if (saving) return;
     const result = validate(productionSchema, { date, rows, notes });
@@ -266,7 +269,11 @@ export default function ProductionForm({
                           Choose flavor
                         </option>
                         {flavors.map((f) => (
-                          <option key={f.id} value={f.id}>
+                          <option
+                            key={f.id}
+                            value={f.id}
+                            disabled={chosen.has(String(f.id)) && row.flavorId !== String(f.id)}
+                          >
                             {f.name}
                           </option>
                         ))}

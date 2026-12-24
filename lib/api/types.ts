@@ -360,45 +360,106 @@ export interface GetMonthlyProfitAndLossArgs {
   month: number;
 }
 
-/** A bottle size as the API spells it (the BottleSize enum). */
-export type ApiBottleSize = "Small" | "Large";
+/** A bottle size as the API spells it (the BottleSize enum); either casing
+ *  may arrive. */
+export type ApiBottleSize = "Small" | "Large" | "SMALL" | "LARGE";
 
-/** One flavor at one size within a month's sales. */
-export interface ProductSalesLineDto {
-  flavorId: number;
-  flavorName: string;
-  bottleSize: ApiBottleSize;
-  bottlesIssued: number;
-  grossSales: number;
-  bottlesReturned: number;
-  /** value of the bottles returned */
-  returns: number;
-  /** grossSales − returns; negative when more came back than went out */
-  netSales: number;
+/** What came in during the month, and what it paid for. Payments settle the
+ *  oldest debt first: balances from before the system, then unpaid bottles
+ *  (which become sales); anything over is an advance. */
+export interface CashCollectedDto {
+  /** cash + cheque + bank transfer */
+  payments: number;
+  /** empty bottles handed over, which count as collected */
+  emptiesValue: number;
+  /** payments + emptiesValue */
+  total: number;
+  /** paid for bottles: becomes sales */
+  forBottles: number;
+  /** old debts from before the system: cash, not profit */
+  fromOldBalances: number;
+  /** extra money held until bottles are issued: not profit yet */
+  advancesReceived: number;
+}
+
+/**
+ * How one distributor's balance changed this month. Balances are positive
+ * when they owe us (Due), negative when we owe them (Excess), 0 when Settled:
+ * balanceAtStart + issued − unsoldReturned − expiredReturned − paid − empties
+ * = balanceAtEnd.
+ */
+export interface DistributorBalanceLineDto {
+  distributorId: number;
+  name: string;
+  balanceAtStart: number;
+  issued: number;
+  issuedBottles: number;
+  unsoldReturned: number;
+  unsoldBottles: number;
+  expiredReturned: number;
+  expiredBottles: number;
+  /** cash + cheque + bank transfer */
+  paid: number;
+  /** empty bottles handed over */
+  empties: number;
+  balanceAtEnd: number;
+}
+
+/** Profit made from one distributor this month (paid-for bottles only). */
+export interface DistributorProfitLineDto {
+  distributorId: number;
+  name: string;
+  sales: number;
   costOfBottlesSold: number;
+  expiredLoss: number;
   grossProfit: number;
 }
 
-/** Response of GET /profit-and-loss/monthly: the month's income statement. */
+/** One flavor at one size. An estimate: payments are not for a specific
+ *  product, so they are split by each distributor's recent issue mix. */
+export interface ProductProfitLineDto {
+  flavorId: number;
+  flavorName: string;
+  bottleSize: ApiBottleSize;
+  sales: number;
+  costOfBottlesSold: number;
+  expiredLoss: number;
+  grossProfit: number;
+}
+
+/**
+ * Response of GET /profit-and-loss/monthly, on a revenue (payment) basis: a
+ * sale is counted when bottles have been issued AND paid for, in the month
+ * the second happens. Issuing alone shows only in `valueIssued`.
+ */
 export interface MonthlyProfitAndLossDto {
   year: number;
   month: number;
-  grossSales: number;
-  returns: number;
-  netSales: number;
+  cashCollected: CashCollectedDto;
+  sales: number;
   costOfBottlesSold: number;
+  /** what the expired bottles returned cost to make */
+  expiredLoss: number;
   grossProfit: number;
-  /** gross profit as a share of net sales, e.g. 34.93 */
+  /** % of sales */
   grossMarginPercent: number;
-  /** percentages here are of net sales, not of total cost */
   expenses: CostGroupDto;
   depreciation: CostGroupDto;
   /** expenses + depreciation */
   totalOverheads: number;
   netProfit: number;
-  /** net profit as a share of net sales; negative for a loss */
+  /** % of sales; negative for a loss */
   netMarginPercent: number;
-  salesByProduct: ProductSalesLineDto[];
+  /** information only: issued stock becomes a sale when it is paid for */
+  valueIssued: number;
+  /** all distributors, at month end */
+  advancesHeld: number;
+  /** at month end */
+  totalOwedByDistributors: number;
+  distributorBalances: DistributorBalanceLineDto[];
+  profitByDistributor: DistributorProfitLineDto[];
+  /** estimated split */
+  byProduct: ProductProfitLineDto[];
 }
 
 /** One flavor on a stock issue, both sizes together. */
