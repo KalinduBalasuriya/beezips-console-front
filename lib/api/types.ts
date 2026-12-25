@@ -718,6 +718,46 @@ export interface IncomeResultDto {
   totalCredit: number;
 }
 
+/** One flavor's share of a bottle count. */
+export interface FlavorSizeCountDto {
+  flavorId: number;
+  flavorName: string;
+  large: number;
+  small: number;
+  total: number;
+}
+
+/** A bottle count by size, and the flavors behind it. */
+export interface SizeCountDto {
+  large: number;
+  small: number;
+  total: number;
+  /** sorted by total, highest first */
+  byFlavor: FlavorSizeCountDto[];
+}
+
+/** GET /dashboard/summary — the dashboard's stat cards, current month to date. */
+export interface DashboardSummaryDto {
+  year: number;
+  /** 1–12 */
+  month: number;
+  /** ISO yyyy-mm-dd, first day of the month */
+  from: string;
+  /** ISO yyyy-mm-dd, today */
+  to: string;
+  bottlesProduced: SizeCountDto;
+  /** issued − returned (unsold + expired); can be negative */
+  bottlesSold: SizeCountDto;
+  /** right now, whatever the month */
+  finishedBottlesInStock: SizeCountDto;
+  /** cash + cheque + bank transfer */
+  cashCollected: number;
+  /** purchases + expenses + fixed assets */
+  spendings: number;
+  /** net profit from the month's profit and loss; negative for a loss */
+  profitOrLoss: number;
+}
+
 /** RFC 7807 problem details, as returned by the API's exception handler.
  *  `errors` is a list of messages for a validation failure (400). */
 export interface ProblemDetails {

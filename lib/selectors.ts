@@ -3,27 +3,17 @@ import {
   INCOME_PAYMENTS,
   INVENTORY,
 } from "../data/mockData";
-import { isWithin } from "./period";
 import { returnTotals, saleTotals } from "./salesUtils";
 import type {
-  DateRange,
   SaleItem,
   InventoryCategory,
   InventoryItem,
 } from "./types";
 
 /**
- * Read model for the dashboard. Every month-to-date figure in the UI comes from
- * here so the period rule (spec §5) is defined once rather than re-derived in
- * each card.
+ * Read model for the dashboard's bottle movements and stock snapshot, and for
+ * the Inventory page. The stat cards read the API instead.
  */
-
-/** A per-flavor map as a list: biggest holding first, zero rows left out. */
-function ranked(map: Map<string, FlavorBottles>): FlavorBottles[] {
-  return [...map.values()]
-    .filter((f) => f.large !== 0 || f.small !== 0)
-    .sort((a, b) => b.large + b.small - (a.large + a.small));
-}
 
 /**
  * One movement of bottles between Beezips and a distributor.
@@ -123,110 +113,6 @@ export function stockSnapshot(
   return [...inventoryByCategory(category)]
     .sort((a, b) => a.qty / a.cap - b.qty / b.cap)
     .slice(0, limit);
-}
-
-/* ---------- bottles sold to distributors (spec §47) ---------- */
-
-export interface BottlesSold {
-  large: number;
-  small: number;
-  total: number;
-}
-
-/** Per-flavor split of the bottles issued in a period. */
-export interface FlavorBottles {
-  flavor: string;
-  large: number;
-  small: number;
-}
-
-/**
- * Bottles sold within the period, split by size.
- *
- * Net of returns: a distributor who took 500 small bottles and brought 50 back
- * inside the period sold 450 of them, so issues add and returns subtract. That
- * is the same arithmetic the Sales & Distribution table performs, which is why
- * the stat card and that table agree for any one period.
- *
- * Uses the same date rule as every other figure, so records outside the period
- * are excluded at both ends.
- */
-export function bottlesSold(range: DateRange): BottlesSold {
-  let large = 0;
-  let small = 0;
-  for (const m of allMovements()) {
-    if (!isWithin(m.date, range)) continue;
-    const sign = m.kind === "ISSUE" ? 1 : -1;
-    large += sign * m.large;
-    small += sign * m.small;
-  }
-  return { large, small, total: large + small };
-}
-
-/** The same figure split by flavor, biggest seller first. */
-export function bottlesSoldByFlavor(range: DateRange): FlavorBottles[] {
-  const totals = new Map<string, FlavorBottles>();
-  for (const m of allMovements()) {
-    if (!isWithin(m.date, range)) continue;
-    const sign = m.kind === "ISSUE" ? 1 : -1;
-    for (const item of m.items) {
-      const entry = totals.get(item.flavor) ?? { flavor: item.flavor, large: 0, small: 0 };
-      entry.large += sign * item.large;
-      entry.small += sign * item.small;
-      totals.set(item.flavor, entry);
-    }
-  }
-  return ranked(totals);
-}
-
-/* ---------- finished juice in stock, by size and flavor ---------- */
-
-export interface FinishedStock {
-  large: number;
-  small: number;
-  total: number;
-}
-
-/** Per-flavor split of the finished bottles on hand. */
-export interface FlavorStock {
-  flavor: string;
-  large: number;
-  small: number;
-}
-
-/**
- * Finished bottles currently in stock, split by size.
- *
- * This is a stock level, not a period figure — it answers "what is on the
- * shelf right now", so unlike the produced and sold cards it takes no date
- * range. Read straight off the inventory rows, which hold one row per flavor
- * per size.
- */
-export function finishedStock(): FinishedStock {
-  let large = 0;
-  let small = 0;
-  for (const item of INVENTORY) {
-    if (item.category !== "Finished Goods") continue;
-    if (item.bottleSize === "LARGE") large += item.qty;
-    else if (item.bottleSize === "SMALL") small += item.qty;
-  }
-  return { large, small, total: large + small };
-}
-
-/**
- * The same stock grouped by flavor, largest holding first. The juice name is
- * shown as-is, so "Mango juice" reads the way it does on the Inventory page.
- */
-export function finishedStockByFlavor(): FlavorStock[] {
-  const totals = new Map<string, FlavorStock>();
-  for (const item of INVENTORY) {
-    if (item.category !== "Finished Goods") continue;
-    const entry = totals.get(item.name) ?? { flavor: item.name, large: 0, small: 0 };
-    if (item.bottleSize === "LARGE") entry.large += item.qty;
-    else if (item.bottleSize === "SMALL") entry.small += item.qty;
-    totals.set(item.name, entry);
-  }
-  return [...totals.values()].sort((a, b) => b.large + b.small - (a.large + a.small));
 }
 
 /** Stable identity for an inventory row: the same juice exists at two sizes,

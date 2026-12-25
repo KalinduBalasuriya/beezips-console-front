@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ArrowUpRight, ArrowDownRight } from "lucide-react";
 import Link from "next/link";
@@ -9,7 +10,7 @@ interface StatCardProps {
   icon: LucideIcon;
   label: string;
   /** null while loading — the card shows a skeleton rather than a stand-in 0 */
-  value: string | null;
+  value: ReactNode;
   loading?: boolean;
   trend?: string;
   trendUp?: boolean;
@@ -65,12 +66,13 @@ export default function StatCard({
       {loading || value === null ? (
         <Skeleton className="h-6 w-24 mt-1 sm:h-8 sm:w-32" />
       ) : (
-        <p
+        /* a div, since the value may hold a breakdown popup */
+        <div
           className="text-lg font-semibold mt-0.5 sm:text-2xl sm:mt-1"
           style={{ fontFamily: FONT_MONO, color: C.ink900 }}
         >
           {value}
-        </p>
+        </div>
       )}
 
       <div className="flex items-center justify-between gap-2 mt-0.5 sm:mt-1">

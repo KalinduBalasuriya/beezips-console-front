@@ -14,6 +14,8 @@ interface FlavorQuantityProps {
   noun: string;
   /** keep unsold and expired bottles of a flavor apart */
   splitKinds?: boolean;
+  /** take returned bottles off the issued ones instead of adding every line */
+  netOfReturns?: boolean;
   /** muted text after the figure, e.g. "small" */
   unit?: string;
 }
@@ -25,6 +27,7 @@ export default function FlavorQuantity({
   count,
   noun,
   splitKinds = false,
+  netOfReturns = false,
   unit,
 }: FlavorQuantityProps) {
   /* summed, so a flavor on several lines is still one row */
@@ -33,7 +36,8 @@ export default function FlavorQuantity({
     if (!l.quantity || bottleSizeLabel(l.bottleSize) !== size) continue;
     const flavor = l.flavorName ?? "Unknown flavor";
     const label = splitKinds ? `${flavor} (${l.kind.toLowerCase()})` : flavor;
-    byFlavor.set(label, (byFlavor.get(label) ?? 0) + l.quantity);
+    const quantity = netOfReturns && l.kind !== "Issued" ? -l.quantity : l.quantity;
+    byFlavor.set(label, (byFlavor.get(label) ?? 0) + quantity);
   }
 
   return (

@@ -67,7 +67,7 @@ function Summary({ figures, balance }: { figures: Figure[]; balance: number }) {
     >
       <dl
         className={`grid grid-cols-2 gap-x-4 gap-y-3 min-w-0 lg:gap-x-8 ${
-          figures.length > 3 ? "lg:grid-cols-3 xl:grid-cols-5" : "lg:grid-cols-3"
+          figures.length > 3 ? "lg:grid-cols-3 xl:grid-cols-6" : "lg:grid-cols-3"
         }`}
       >
         {figures.map(({ label, value, tone, strong, notes }) => (
@@ -95,36 +95,42 @@ function Summary({ figures, balance }: { figures: Figure[]; balance: number }) {
 }
 
 function bottleFigures({ totals: t, entries }: DistributorStatementDto): Figure[] {
-  const issuedLines = entries.flatMap((e) => e.lines.filter((l) => l.kind === "Issued"));
-  const issuedSizes = [
-    { size: "Small", count: t.issuedSmall },
-    { size: "Large", count: t.issuedLarge },
-  ] as const;
+  /* empties and payments are on the statement too, but are not stock */
+  const stockLines = entries.flatMap((e) =>
+    e.lines.filter((l) => l.kind === "Issued" || l.kind === "Unsold" || l.kind === "Expired"),
+  );
+  const issuedLines = stockLines.filter((l) => l.kind === "Issued");
+  const small = { issued: t.issuedSmall, returned: t.unsoldSmall + t.expiredSmall };
+  const large = { issued: t.issuedLarge, returned: t.unsoldLarge + t.expiredLarge };
+
+  /* the sizes are never added together: they are different goods */
+  const bySize = (figure: (size: "Small" | "Large", s: typeof small) => ReactNode) => (
+    <div className="flex flex-wrap gap-x-4 pb-1.5 xl:pb-0">
+      {figure("Small", small)}
+      {figure("Large", large)}
+    </div>
+  );
 
   return [
     { label: "Stock value issued", value: money(t.issued) },
     {
-      label: "Bottles issued",
-      /* the sizes are never added together: they are different goods */
+      label: "Total bottles issued",
       value:
-        t.issuedSmall + t.issuedLarge === 0 ? (
-          EMPTY_VALUE
-        ) : (
-          <div className="flex flex-wrap gap-x-4">
-            {issuedSizes
-              .filter(({ count }) => count > 0)
-              .map(({ size, count }) => (
-                <FlavorQuantity
-                  key={size}
-                  lines={issuedLines}
-                  size={size}
-                  count={count}
-                  noun="bottles issued"
-                  unit={size.toLowerCase()}
-                />
-              ))}
-          </div>
-        ),
+        small.issued + large.issued === 0
+          ? EMPTY_VALUE
+          : bySize(
+              (size, { issued }) =>
+                issued > 0 && (
+                  <FlavorQuantity
+                    lines={issuedLines}
+                    size={size}
+                    count={issued}
+                    noun="bottles issued"
+                    unit={size.toLowerCase()}
+                  />
+                ),
+            ),
+      notes: small.issued + large.issued > 0 ? ["before returns"] : undefined,
     },
     {
       label: "Unsold returned",
@@ -140,6 +146,28 @@ function bottleFigures({ totals: t, entries }: DistributorStatementDto): Figure[
     {
       label: "Stock value after returns",
       value: money(t.issued - t.unsoldReturned - t.expiredReturned),
+      strong: true,
+    },
+    {
+      /* can go below zero when bottles issued before the dates on show came
+         back within them */
+      label: "Bottles after returns",
+      value:
+        small.issued + small.returned + large.issued + large.returned === 0
+          ? EMPTY_VALUE
+          : bySize(
+              (size, { issued, returned }) =>
+                issued + returned > 0 && (
+                  <FlavorQuantity
+                    lines={stockLines}
+                    size={size}
+                    count={issued - returned}
+                    noun="bottles after returns"
+                    netOfReturns
+                    unit={size.toLowerCase()}
+                  />
+                ),
+            ),
       strong: true,
     },
   ];

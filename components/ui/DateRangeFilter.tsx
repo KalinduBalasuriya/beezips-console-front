@@ -14,7 +14,7 @@ interface DateRangeFilterProps {
 /**
  * A from/to date window.
  *
- * Both ends are inclusive, matching `isWithin` and every period figure in the
+ * Both ends are inclusive, matching every period figure in the
  * app: picking the 1st and today gives exactly the month-to-date window the
  * dashboard cards report, so a card's figure can be reproduced here.
  */

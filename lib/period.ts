@@ -42,11 +42,6 @@ export function monthToDate(today: Date = new Date()): DateRange {
   return { start: toISODate(start), end: toISODate(today) };
 }
 
-/** True when an ISO business date falls inside the range, both ends inclusive. */
-export function isWithin(date: string, range: DateRange): boolean {
-  return date >= range.start && date <= range.end;
-}
-
 /** Human label for a range, e.g. "1 – 24 Aug". Used as stat-card subtext. */
 export function periodLabel(range: DateRange): string {
   const start = new Date(`${range.start}T00:00:00`);
