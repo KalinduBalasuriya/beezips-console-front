@@ -4,7 +4,9 @@ import type {
   CreateDistributorResponse,
   DistributorAccountDto,
   DistributorDto,
+  DistributorStatementDto,
   GetDistributorAccountArgs,
+  GetDistributorStatementArgs,
 } from "../../lib/api/types";
 
 export const distributorsApi = baseApi.injectEndpoints({
@@ -34,6 +36,18 @@ export const distributorsApi = baseApi.injectEndpoints({
       ],
     }),
 
+    /* every issue and income with a running balance; shares the account's tag
+       because the same saves move both */
+    getDistributorStatement: build.query<DistributorStatementDto, GetDistributorStatementArgs>({
+      query: ({ distributorId, from, to }) => ({
+        url: `/distributors/${distributorId}/statement`,
+        params: { from, to },
+      }),
+      providesTags: (_result, _error, { distributorId }) => [
+        { type: "DistributorAccount", id: distributorId },
+      ],
+    }),
+
     /* refreshes the distributors list, so a new distributor shows at once */
     createDistributor: build.mutation<CreateDistributorResponse, CreateDistributorRequest>({
       query: (body) => ({ url: "/distributors", method: "POST", body }),
@@ -46,5 +60,6 @@ export const {
   useGetDistributorsQuery,
   useGetDistributorByIdQuery,
   useGetDistributorAccountQuery,
+  useGetDistributorStatementQuery,
   useCreateDistributorMutation,
 } = distributorsApi;

@@ -30,10 +30,10 @@ export function distributorIdRoute(id: number): string {
   return `${ROUTES.distributors}/${id}`;
 }
 
-/** That distributor's sales history — reached from "View sales" on the
- *  profile, rather than directly from a distributor's name. */
-export function distributorSalesRoute(name: string): string {
-  return `${distributorRoute(name)}/sales`;
+/** That distributor's statement — reached from "View sales" on the profile,
+ *  rather than directly from a distributor's name. */
+export function distributorSalesRoute(id: number): string {
+  return `${distributorIdRoute(id)}/sales`;
 }
 
 /** The lists the Spendings page switches between. */

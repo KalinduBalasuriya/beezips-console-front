@@ -311,14 +311,99 @@ export interface DistributorAccountDto {
   totalIssued: number;
   totalPaid: number;
   totalEmpties: number;
+  /** unsold + expired */
   totalReturns: number;
+  /** good bottles that went back into our stock */
+  totalUnsoldReturns: number;
+  /** damaged or expired bottles, written off */
+  totalExpiredReturns: number;
   balance: number;
-  /** e.g. "Due" */
-  status: string;
+  status: "Due" | "Excess" | "Settled";
   /** small-bottle unit price of the last issue up to `asOf`; null if none */
   lastSmallUnitPrice: number | null;
   /** large-bottle unit price of the last issue up to `asOf`; null if none */
   lastLargeUnitPrice: number | null;
+}
+
+/** GET /distributors/{id}/statement?from=yyyy-mm-dd&to=yyyy-mm-dd; either end
+ *  may be left out, and leaving out both gives the full history */
+export interface GetDistributorStatementArgs {
+  distributorId: number;
+  from?: string;
+  to?: string;
+}
+
+/** One item behind a statement entry: bottles of a flavor, empties, or a payment. */
+export interface StatementLineDto {
+  kind: "Issued" | "Unsold" | "Expired" | "Empty" | "Payment";
+  flavorName: string | null;
+  /** "Small" / "Large", in whatever case the API sends */
+  bottleSize: string | null;
+  quantity: number | null;
+  unitPrice: number | null;
+  /** e.g. "Cash", "Cheque", "BankTransfer" */
+  paymentMethod: string | null;
+  reference: string | null;
+  amount: number;
+}
+
+/** One stock issue or one income on a distributor's statement. */
+export interface StatementEntryDto {
+  /** ISO date, yyyy-mm-dd (DateOnly) */
+  date: string;
+  type: "Issue" | "Income";
+  /** the issue's or income's id; unique only within its type */
+  referenceId: number;
+  notes: string | null;
+  issuedSmall: number;
+  issuedLarge: number;
+  issued: number;
+  unsoldSmall: number;
+  unsoldLarge: number;
+  unsoldReturned: number;
+  expiredSmall: number;
+  expiredLarge: number;
+  expiredReturned: number;
+  paid: number;
+  emptySmall: number;
+  emptyLarge: number;
+  empties: number;
+  /** positive for an issue, negative for an income */
+  change: number;
+  /** running balance after this entry; positive when the distributor owes us */
+  balanceAfter: number;
+  lines: StatementLineDto[];
+}
+
+/** Response of GET /distributors/{id}/statement. Balances are positive when
+ *  the distributor owes us. */
+export interface DistributorStatementDto {
+  distributorId: number;
+  name: string;
+  from: string | null;
+  to: string | null;
+  balanceAtStart: number;
+  balanceAtEnd: number;
+  issueCount: number;
+  returnCount: number;
+  paymentCount: number;
+  totals: {
+    issued: number;
+    issuedSmall: number;
+    issuedLarge: number;
+    unsoldReturned: number;
+    unsoldSmall: number;
+    unsoldLarge: number;
+    expiredReturned: number;
+    expiredSmall: number;
+    expiredLarge: number;
+    paid: number;
+    empties: number;
+    emptySmall: number;
+    emptyLarge: number;
+  };
+  /** oldest first */
+  entries: StatementEntryDto[];
 }
 
 /** GET /cost-reports/monthly?year=2026&month=12 */

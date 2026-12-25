@@ -46,3 +46,21 @@ export function getApiErrorMessages(
 
   return [UNEXPECTED];
 }
+
+/** True when the API answered that the record does not exist. */
+export function isNotFound(error: FetchBaseQueryError | SerializedError | undefined): boolean {
+  return !!error && "status" in error && error.status === 404;
+}
+
+/** One sentence for a page that could not load: the API's own validation
+ *  message, `detail` or `title` when it sent one, else `fallback`. */
+export function getApiLoadErrorMessage(
+  error: FetchBaseQueryError | SerializedError | undefined,
+  fallback: string,
+): string {
+  if (!error || !("status" in error)) return fallback;
+  if (error.status === "FETCH_ERROR" || error.status === "TIMEOUT_ERROR") return UNREACHABLE;
+  if (!isProblemDetails(error.data)) return fallback;
+  const { errors, detail, title } = error.data;
+  return flattenErrors(errors).join(" ") || detail || title || fallback;
+}

@@ -18,6 +18,12 @@ export function toISODate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+/** Today's business date in Sri Lanka, whatever timezone the browser is in. */
+export function todayInColombo(): string {
+  /* en-CA formats a date as yyyy-mm-dd */
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date());
+}
+
 /**
  * The dashboard reporting period: the first day of the current month through
  * today, inclusive.

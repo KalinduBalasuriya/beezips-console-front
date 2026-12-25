@@ -212,16 +212,6 @@ function allMovements(): DistributorMovement[] {
 }
 
 /**
- * A distributor's issues and returns, newest first.
- *
- * Payments that brought nothing back are left out — they moved money, not
- * bottles, and belong to the Income register rather than this ledger.
- */
-export function distributorMovements(name: string): DistributorMovement[] {
-  return allMovements().filter((m) => m.distributor === name);
-}
-
-/**
  * The latest bottle movements across every distributor — what the dashboard
  * shows. Issues and returns interleave, so six records may be four issues and
  * two returns rather than six sales.
