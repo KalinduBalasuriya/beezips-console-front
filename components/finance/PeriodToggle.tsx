@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { periodLabel } from "../../lib/period";
 import { C, FONT_BODY } from "../../lib/theme";
 import type { DateRange } from "../../lib/types";
@@ -9,10 +10,22 @@ interface PeriodToggleProps {
 }
 
 /** Switches a finance page between the dashboard's month-to-date window and
- *  the full history, so a card's figure can be traced to its records. */
+ *  the full history, so a card's figure can be traced to its records. The same
+ *  segmented switch the purchase form uses for its purchase type. */
 export default function PeriodToggle({ monthOnly, onChange, range }: PeriodToggleProps) {
-  const options: { label: string; value: boolean }[] = [
-    { label: `This month (${periodLabel(range)})`, value: true },
+  const period = periodLabel(range);
+  /* "Dec" on a phone, so the label stays on one line; "1 – 25 Dec" from sm up */
+  const month = period.split(" ").pop();
+  const options: { label: ReactNode; value: boolean }[] = [
+    {
+      label: (
+        <>
+          This month (<span className="sm:hidden">{month}</span>
+          <span className="hidden sm:inline">{period}</span>)
+        </>
+      ),
+      value: true,
+    },
     { label: "All time", value: false },
   ];
 
@@ -20,21 +33,22 @@ export default function PeriodToggle({ monthOnly, onChange, range }: PeriodToggl
     <div
       role="group"
       aria-label="Filter by period"
-      className="flex items-center gap-1.5 mb-3 overflow-x-auto scroll-touch -mx-3 px-3 pb-1 sm:mx-0 sm:px-0 sm:pb-0 sm:mb-5"
+      className="grid grid-cols-2 gap-1 p-1 mb-3 rounded-lg sm:inline-grid sm:mb-5"
+      style={{ background: C.surface, border: `1px solid ${C.line}` }}
     >
       {options.map((o) => {
         const active = monthOnly === o.value;
         return (
           <button
-            key={o.label}
+            key={String(o.value)}
+            type="button"
             onClick={() => onChange(o.value)}
             aria-pressed={active}
-            className="rounded-full px-3 py-1.5 text-[11px] font-semibold shrink-0 whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 sm:text-xs"
+            className="rounded-md px-2 py-1 min-h-8 text-[12px] font-semibold leading-tight transition-colors sm:min-h-9 sm:px-3.5 sm:text-xs"
             style={{
               fontFamily: FONT_BODY,
-              background: active ? C.brand : C.card,
+              background: active ? C.brand : "transparent",
               color: active ? C.ink900 : C.ink600,
-              border: `1px solid ${active ? C.brand : C.line}`,
             }}
           >
             {o.label}

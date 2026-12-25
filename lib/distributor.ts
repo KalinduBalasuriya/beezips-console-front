@@ -15,18 +15,6 @@ export function toCreateDistributorRequest(
   };
 }
 
-/**
- * Where a distributor's account stands: the ledger's balance carried on from
- * the opening balance entered when the distributor was created.
- *
- * The API's opening balance is positive when the distributor owes us; the
- * app's balances are negative when owed (see lib/balance.ts), so it is
- * subtracted rather than added.
- */
-export function accountBalance(ledgerBalance: number, openingBalance: number): number {
-  return ledgerBalance - openingBalance;
-}
-
 /** Words for a balance in the API's sign: positive is owed to us, negative is
  *  owed to the distributor. */
 export function accountBalanceLabel(balance: number): string {

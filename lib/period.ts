@@ -24,6 +24,12 @@ export function todayInColombo(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date());
 }
 
+/** The 1st of this month through today, by the calendar in Sri Lanka. */
+export function monthToDateInColombo(): DateRange {
+  const today = todayInColombo();
+  return { start: `${today.slice(0, 8)}01`, end: today };
+}
+
 /**
  * The dashboard reporting period: the first day of the current month through
  * today, inclusive.
@@ -39,15 +45,6 @@ export function monthToDate(today: Date = new Date()): DateRange {
 /** True when an ISO business date falls inside the range, both ends inclusive. */
 export function isWithin(date: string, range: DateRange): boolean {
   return date >= range.start && date <= range.end;
-}
-
-/** Sums `amount` over the records whose `date` falls in the range. */
-export function sumInPeriod<T extends { date: string }>(
-  records: readonly T[],
-  range: DateRange,
-  amount: (record: T) => number,
-): number {
-  return records.reduce((total, r) => (isWithin(r.date, range) ? total + amount(r) : total), 0);
 }
 
 /** Human label for a range, e.g. "1 – 24 Aug". Used as stat-card subtext. */

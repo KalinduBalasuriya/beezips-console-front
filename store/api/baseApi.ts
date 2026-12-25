@@ -13,6 +13,8 @@ export const TAG_TYPES = [
   "Spending",
   "Distributor",
   "DistributorAccount",
+  "SalesDistribution",
+  "Income",
   "CostReport",
   "ProfitAndLoss",
 ] as const;

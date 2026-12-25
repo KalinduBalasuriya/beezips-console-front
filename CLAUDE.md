@@ -27,8 +27,19 @@ new component and every edit to an existing one — don't wait to be asked.
   doesn't work on touch devices — mobile needs a tap-to-open fallback
   (e.g. tap toggles the tooltip, tap outside closes it), not just leaving
   it hover-only.
-- Touch targets (buttons, nav items) should be at least 44px tall on
-  mobile.
+- Button sizes must be the same across the whole app on mobile. The "Add
+  production" button (`components/production/ProductionLogPage.tsx`) is the
+  reference; copy its sizing instead of inventing a new one:
+  - Page action buttons ("Add …", "View sales"): `px-4 py-1 min-h-8
+    text-[13px] self-start` on mobile, `sm:py-2 sm:min-h-11 sm:text-sm
+    sm:self-auto` from `sm` up. Only as wide as their label: never
+    `w-full` or `self-stretch` in a page header.
+  - Dialog footer buttons (`Modal.tsx`): the same height and text size, but
+    sharing the row equally on mobile (`flex-1 sm:flex-none`).
+  - Toggles, filter pills and small in-form buttons ("Add flavor"): also
+    `min-h-8` on mobile.
+- Touch targets that aren't labelled buttons (nav items, icon-only buttons,
+  expandable rows) should be at least 44px tall on mobile.
 - Stat card / quick action grids should stack to a single column on
   mobile, not just shrink.
 

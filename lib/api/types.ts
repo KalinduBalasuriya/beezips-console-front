@@ -288,8 +288,12 @@ export interface DistributorDto {
   name: string;
   phone: string;
   address: string | null;
+  /** where the account stood before the system; not the current balance */
   openingBalance: number;
   isActive: boolean;
+  /** current balance: positive when the distributor owes us */
+  balance: number;
+  status: "Due" | "Excess" | "Settled";
 }
 
 /** GET /distributors/{id}/account?asOf=yyyy-mm-dd */
@@ -404,6 +408,98 @@ export interface DistributorStatementDto {
   };
   /** oldest first */
   entries: StatementEntryDto[];
+}
+
+/** GET /sales-distribution?from=yyyy-mm-dd&to=yyyy-mm-dd; both are required */
+export interface GetSalesDistributionArgs {
+  from: string;
+  to: string;
+}
+
+/** Bottles of one flavor at one size. */
+export interface FlavorCountDto {
+  flavorId: number;
+  flavorName: string;
+  issued: number;
+  /** unsold + expired */
+  returned: number;
+  /** issued − returned; negative when more came back than went out in the range */
+  net: number;
+}
+
+/** Bottles of one size, with the flavors behind them. */
+export interface BottleSummaryDto {
+  issued: number;
+  returned: number;
+  net: number;
+  byFlavor: FlavorCountDto[];
+}
+
+export interface SalesDistributionRowDto {
+  distributorId: number;
+  name: string;
+  issueCount: number;
+  returnCount: number;
+  large: BottleSummaryDto;
+  small: BottleSummaryDto;
+  issuedValue: number;
+  returnedValue: number;
+  valueAfterReturns: number;
+  /** on the range's last day; positive when the distributor owes us */
+  balance: number;
+  status: "Due" | "Excess" | "Settled";
+}
+
+/** Response of GET /sales-distribution. The totals cover every distributor. */
+export interface SalesDistributionDto {
+  from: string;
+  to: string;
+  distributorCount: number;
+  large: BottleSummaryDto;
+  small: BottleSummaryDto;
+  totalBottles: number;
+  valueAfterReturns: number;
+  /** only distributors with an issue or return in the range */
+  distributors: SalesDistributionRowDto[];
+}
+
+/** GET /incomes?from=yyyy-mm-dd&to=yyyy-mm-dd; without dates, every income */
+export interface GetIncomesArgs {
+  from?: string;
+  to?: string;
+}
+
+/** One payment within an income. */
+export interface IncomePaymentLineDto {
+  /** e.g. "Cash", "Cheque", "BankTransfer" */
+  paymentMethod: string;
+  amount: number;
+  reference: string | null;
+}
+
+export interface IncomeListItemDto {
+  incomeId: number;
+  /** ISO date, yyyy-mm-dd (DateOnly) */
+  incomeDate: string;
+  distributorId: number;
+  distributorName: string;
+  methods: string[];
+  /** cheque and bank references; empty when there are none */
+  references: string[];
+  /** money only: returned and empty bottles are not in it */
+  amount: number;
+  payments: IncomePaymentLineDto[];
+  notes: string | null;
+}
+
+/** Response of GET /incomes. */
+export interface IncomeListDto {
+  from: string | null;
+  to: string | null;
+  count: number;
+  totalCollected: number;
+  /** newest first */
+  items: IncomeListItemDto[];
 }
 
 /** GET /cost-reports/monthly?year=2026&month=12 */

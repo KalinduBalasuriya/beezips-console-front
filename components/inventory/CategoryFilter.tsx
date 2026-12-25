@@ -40,7 +40,7 @@ export default function CategoryFilter({
             key={option}
             onClick={() => onChange(option)}
             aria-pressed={active}
-            className="rounded-full px-3 py-1.5 text-[11px] font-semibold shrink-0 whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 sm:text-xs"
+            className="rounded-full px-3 py-1.5 min-h-8 text-[11px] font-semibold shrink-0 whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 sm:text-xs"
             style={{
               fontFamily: FONT_BODY,
               background: active ? C.brand : C.card,

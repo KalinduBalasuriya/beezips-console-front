@@ -11,11 +11,16 @@ import type {
 
 export const distributorsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
+    /* each entry carries its current balance, so the list also refreshes when
+       an income or stock issue moves one of the accounts */
     getDistributors: build.query<DistributorDto[], void>({
       query: () => "/distributors",
       providesTags: (result) => [
         { type: "Distributor", id: "LIST" },
-        ...(result ?? []).map(({ id }) => ({ type: "Distributor" as const, id })),
+        ...(result ?? []).flatMap(({ id }) => [
+          { type: "Distributor" as const, id },
+          { type: "DistributorAccount" as const, id },
+        ]),
       ],
     }),
 

@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { Users } from "lucide-react";
 import { useGetDistributorStatementQuery } from "../../store/api/distributorsApi";
 import { getApiLoadErrorMessage, isNotFound } from "../../lib/api/errors";
 import type { DistributorStatementDto } from "../../lib/api/types";
 import { accountBalanceLabel, sizeCounts, statementCounts } from "../../lib/distributor";
 import { ROUTES, distributorIdRoute, distributorSalesRoute } from "../../lib/routes";
-import { money } from "../../lib/format";
+import { money, EMPTY_VALUE } from "../../lib/format";
 import { monthToDate } from "../../lib/period";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import type { DateRange } from "../../lib/types";
@@ -16,6 +17,7 @@ import { ResolveByName } from "../distributors/DistributorProfilePage";
 import DateRangeFilter from "../ui/DateRangeFilter";
 import PageHeader from "../ui/PageHeader";
 import { EmptyState, ErrorState, Skeleton } from "../ui/States";
+import FlavorQuantity from "./FlavorQuantity";
 import { BottlesStatementTable, PaymentsStatementTable } from "./StatementTables";
 
 interface DistributorSalesPageProps {
@@ -25,7 +27,7 @@ interface DistributorSalesPageProps {
 
 interface Figure {
   label: string;
-  value: string;
+  value: ReactNode;
   tone?: string;
   strong?: boolean;
   /** muted lines under the value */
@@ -65,7 +67,7 @@ function Summary({ figures, balance }: { figures: Figure[]; balance: number }) {
     >
       <dl
         className={`grid grid-cols-2 gap-x-4 gap-y-3 min-w-0 lg:gap-x-8 ${
-          figures.length > 3 ? "xl:grid-cols-4" : "lg:grid-cols-3"
+          figures.length > 3 ? "lg:grid-cols-3 xl:grid-cols-5" : "lg:grid-cols-3"
         }`}
       >
         {figures.map(({ label, value, tone, strong, notes }) => (
@@ -92,12 +94,37 @@ function Summary({ figures, balance }: { figures: Figure[]; balance: number }) {
   );
 }
 
-function bottleFigures({ totals: t }: DistributorStatementDto): Figure[] {
+function bottleFigures({ totals: t, entries }: DistributorStatementDto): Figure[] {
+  const issuedLines = entries.flatMap((e) => e.lines.filter((l) => l.kind === "Issued"));
+  const issuedSizes = [
+    { size: "Small", count: t.issuedSmall },
+    { size: "Large", count: t.issuedLarge },
+  ] as const;
+
   return [
+    { label: "Stock value issued", value: money(t.issued) },
     {
-      label: "Stock value issued",
-      value: money(t.issued),
-      notes: [sizeCounts(t.issuedSmall, t.issuedLarge)],
+      label: "Bottles issued",
+      /* the sizes are never added together: they are different goods */
+      value:
+        t.issuedSmall + t.issuedLarge === 0 ? (
+          EMPTY_VALUE
+        ) : (
+          <div className="flex flex-wrap gap-x-4">
+            {issuedSizes
+              .filter(({ count }) => count > 0)
+              .map(({ size, count }) => (
+                <FlavorQuantity
+                  key={size}
+                  lines={issuedLines}
+                  size={size}
+                  count={count}
+                  noun="bottles issued"
+                  unit={size.toLowerCase()}
+                />
+              ))}
+          </div>
+        ),
     },
     {
       label: "Unsold returned",

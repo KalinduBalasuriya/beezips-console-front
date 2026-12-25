@@ -11,17 +11,13 @@ import {
   HandCoins,
   TrendingUp,
 } from "lucide-react";
-import { C } from "../lib/theme";
 import { ROUTES } from "../lib/routes";
 import type {
   NavItem,
-  Distributor,
   Sale,
   InventoryItem,
   IncomePayment,
   InventoryCategory,
-  StatusStyleEntry,
-  SaleStatus,
 } from "../lib/types";
 
 /* Finance is a collapsible group; its children are the only place Spendings,
@@ -49,28 +45,12 @@ export const NAV: NavItem[] = [
   { label: "Reports", icon: FileBarChart, href: ROUTES.reports },
 ];
 
-export const FLAVORS: string[] = [
-  "Mango",
-  "Soursop",
-  "Tamarind",
-  "Mixed fruit",
-  "Passion fruit",
-];
-
 export const INVENTORY_CATEGORIES: InventoryCategory[] = [
   "Packaging",
   "Ingredients",
   "Fruits",
   "Utilities",
   "Finished Goods",
-];
-
-export const DISTRIBUTORS: Distributor[] = [
-  { id: 1, name: "Kandy Beverages Co.", joined: "2024-02-14" },
-  { id: 2, name: "Peradeniya Distributors", joined: "2024-06-03" },
-  { id: 3, name: "Digana Retail Hub", joined: "2025-01-20" },
-  { id: 4, name: "Katugastota Traders", joined: "2025-08-11" },
-  { id: 5, name: "Gampola Agents", joined: "2026-03-02" },
 ];
 
 /* each sale is broken into flavor line items, each with large/small bottle
@@ -86,7 +66,6 @@ export const SALES: Sale[] = [
     ],
     largePrice: 175,
     smallPrice: 95,
-    status: "Paid",
   },
   {
     id: 2,
@@ -98,8 +77,6 @@ export const SALES: Sale[] = [
     ],
     largePrice: 175,
     smallPrice: 95,
-    status: "Due",
-    statusAmt: 4500,
   },
   {
     id: 3,
@@ -112,7 +89,6 @@ export const SALES: Sale[] = [
     ],
     largePrice: 175,
     smallPrice: 95,
-    status: "Paid",
   },
   {
     id: 4,
@@ -121,8 +97,6 @@ export const SALES: Sale[] = [
     items: [{ flavor: "Mixed fruit", large: 100, small: 50 }],
     largePrice: 175,
     smallPrice: 95,
-    status: "Exceed",
-    statusAmt: 1200,
   },
   {
     id: 5,
@@ -134,8 +108,6 @@ export const SALES: Sale[] = [
     ],
     largePrice: 175,
     smallPrice: 95,
-    status: "Due",
-    statusAmt: 6000,
   },
   {
     id: 6,
@@ -144,7 +116,6 @@ export const SALES: Sale[] = [
     items: [{ flavor: "Soursop", large: 90, small: 30 }],
     largePrice: 175,
     smallPrice: 95,
-    status: "Paid",
   },
   {
     id: 7,
@@ -156,7 +127,6 @@ export const SALES: Sale[] = [
     ],
     largePrice: 175,
     smallPrice: 95,
-    status: "Paid",
   },
   {
     id: 8,
@@ -165,8 +135,6 @@ export const SALES: Sale[] = [
     items: [{ flavor: "Mixed fruit", large: 80, small: 40 }],
     largePrice: 175,
     smallPrice: 95,
-    status: "Due",
-    statusAmt: 3000,
   },
   {
     id: 9,
@@ -178,7 +146,6 @@ export const SALES: Sale[] = [
     ],
     largePrice: 175,
     smallPrice: 95,
-    status: "Paid",
   },
   {
     id: 10,
@@ -187,8 +154,6 @@ export const SALES: Sale[] = [
     items: [{ flavor: "Tamarind", large: 70, small: 30 }],
     largePrice: 175,
     smallPrice: 95,
-    status: "Exceed",
-    statusAmt: 900,
   },
   /* large-only and small-only transactions — the dashboard renders the missing
      size as an em dash rather than a zero (spec §42) */
@@ -199,7 +164,6 @@ export const SALES: Sale[] = [
     items: [{ flavor: "Mango", large: 140, small: 0 }],
     largePrice: 175,
     smallPrice: 95,
-    status: "Paid",
   },
   {
     id: 12,
@@ -208,7 +172,6 @@ export const SALES: Sale[] = [
     items: [{ flavor: "Passion fruit", large: 0, small: 180 }],
     largePrice: 175,
     smallPrice: 95,
-    status: "Paid",
   },
 ];
 
@@ -461,128 +424,92 @@ export const INVENTORY: InventoryItem[] = [
   },
 ];
 
-/* cash actually received from distributors — distinct from sales issued */
+/* the bottles distributors brought back, for the dashboard's bottle movements */
 export const INCOME_PAYMENTS: IncomePayment[] = [
   {
     id: 1,
     date: "2026-09-01",
     distributor: "Kandy Beverages Co.",
-    amount: 32100,
-    method: "Cash",
     returns: [{ flavor: "Mango", large: 20, small: 10 }],
     largePrice: 175,
     smallPrice: 95,
-    reference: "RCP-0091",
   },
   {
     id: 2,
     date: "2026-08-31",
     distributor: "Digana Retail Hub",
-    amount: 44900,
-    method: "Bank transfer",
     returns: [
       { flavor: "Mango", large: 30, small: 20 },
       { flavor: "Passion fruit", large: 10, small: 40 },
     ],
     largePrice: 175,
     smallPrice: 95,
-    reference: "RCP-0090",
   },
   {
     id: 3,
     date: "2026-08-31",
     distributor: "Katugastota Traders",
-    amount: 23450,
-    method: "Cash",
     returns: [{ flavor: "Mixed fruit", large: 20, small: 10 }],
     largePrice: 175,
     smallPrice: 95,
-    reference: "RCP-0089",
   },
   {
     id: 4,
     date: "2026-08-30",
     distributor: "Peradeniya Distributors",
-    amount: 21400,
-    method: "Cash",
     returns: [{ flavor: "Soursop", large: 10, small: 10 }],
     largePrice: 175,
     smallPrice: 95,
-    reference: "RCP-0088",
   },
   {
     id: 5,
     date: "2026-08-29",
     distributor: "Kandy Beverages Co.",
-    amount: 18600,
-    method: "Bank transfer",
     returns: [{ flavor: "Soursop", large: 15, small: 5 }],
     largePrice: 175,
     smallPrice: 95,
-    reference: "RCP-0087",
   },
   {
     id: 6,
     date: "2026-08-28",
     distributor: "Peradeniya Distributors",
-    amount: 17640,
-    method: "Cash",
     returns: [{ flavor: "Mango", large: 12, small: 8 }],
     largePrice: 175,
     smallPrice: 95,
-    reference: "RCP-0086",
   },
   {
     id: 7,
     date: "2026-08-26",
     distributor: "Katugastota Traders",
-    amount: 10620,
-    method: "Cheque",
     returns: [{ flavor: "Passion fruit", large: 8, small: 4 }],
     largePrice: 175,
     smallPrice: 95,
-    reference: "RCP-0085",
   },
   {
     id: 8,
     date: "2026-08-25",
     distributor: "Gampola Agents",
-    amount: 35250,
-    method: "Cash",
     returns: [{ flavor: "Soursop", large: 25, small: 15 }],
     largePrice: 175,
     smallPrice: 95,
-    reference: "RCP-0084",
   },
   {
     id: 9,
     date: "2026-08-21",
     distributor: "Digana Retail Hub",
-    amount: 18625,
-    method: "Bank transfer",
     returns: [{ flavor: "Mixed fruit", large: 15, small: 10 }],
     largePrice: 175,
     smallPrice: 95,
-    reference: "RCP-0083",
   },
   {
     id: 10,
     date: "2026-08-15",
     distributor: "Kandy Beverages Co.",
-    amount: 10350,
-    method: "Cash",
     returns: [
       { flavor: "Mango", large: 25, small: 0 },
       { flavor: "Tamarind", large: 10, small: 5 },
     ],
     largePrice: 175,
     smallPrice: 95,
-    reference: "RCP-0082",
   },
 ];
-
-export const STATUS_STYLE: Record<SaleStatus, StatusStyleEntry> = {
-  Paid: { bg: C.successBg, fg: C.success },
-  Due: { bg: C.dangerBg, fg: C.danger },
-  Exceed: { bg: C.infoBg, fg: C.info },
-};

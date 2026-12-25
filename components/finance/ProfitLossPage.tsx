@@ -492,9 +492,7 @@ function ByDistributor({
                 type="button"
                 onClick={() => onViewChange(o.value)}
                 aria-pressed={active}
-                /* 44px tall on a phone (touch target), 36px from sm as in the
-                   purchase form */
-                className="rounded-md px-2 py-1 min-h-11 text-[12px] font-semibold leading-tight whitespace-nowrap transition-colors sm:min-h-9 sm:px-3.5 sm:text-xs"
+                className="rounded-md px-2 py-1 min-h-8 text-[12px] font-semibold leading-tight whitespace-nowrap transition-colors sm:min-h-9 sm:px-3.5 sm:text-xs"
                 style={{
                   fontFamily: FONT_BODY,
                   background: active ? C.brand : "transparent",
@@ -603,7 +601,8 @@ export default function ProfitLossPage() {
 
   const monthPicker = (
     <div
-      className="flex items-center rounded-lg sm:gap-1 sm:p-0.5"
+      /* full width on a phone, with the month and its arrows in the middle */
+      className="flex items-center justify-center rounded-lg sm:gap-1 sm:p-0.5"
       style={{ background: C.card, border: `1px solid ${C.line}`, fontFamily: FONT_BODY }}
     >
       <button

@@ -8,6 +8,7 @@ import { bottleSizeLabel, paymentMethodLabel, sizeCounts } from "../../lib/distr
 import { money, qty as fmtQty, shortDate, EMPTY_VALUE } from "../../lib/format";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import AccountBadge from "../distributors/AccountBadge";
+import FlavorQuantity from "./FlavorQuantity";
 
 interface Column {
   header: string;
@@ -21,6 +22,8 @@ interface StatementTableProps {
   /** the kinds of line a row opens up to show, in this order */
   lineKinds: StatementLineDto["kind"][];
 }
+
+const BOTTLE_KINDS: StatementLineDto["kind"][] = ["Issued", "Unsold", "Expired"];
 
 const entryKey = (e: StatementEntryDto) => `${e.type}-${e.referenceId}`;
 
@@ -275,16 +278,30 @@ function StatementTable({ entries, emptyMessage, columns, lineKinds }: Statement
   );
 }
 
-/** Bottles moved at one size: issued, or returned with its two kinds apart. */
-function bottleCount(issued: number, unsold: number, expired: number) {
+/** Bottles moved at one size, opening to the flavors behind the figure on
+ *  hover or tap. A return holding both kinds keeps them apart. */
+function BottleCount({ entry, size }: { entry: StatementEntryDto; size: "Large" | "Small" }) {
+  const [issued, unsold, expired] =
+    size === "Large"
+      ? [entry.issuedLarge, entry.unsoldLarge, entry.expiredLarge]
+      : [entry.issuedSmall, entry.unsoldSmall, entry.expiredSmall];
   const count = issued + unsold + expired;
   if (count === 0) return dash;
+
+  const mixed = unsold > 0 && expired > 0;
   return (
     <>
-      <span style={{ fontFamily: FONT_MONO, color: C.ink900 }}>{fmtQty(count)}</span>
-      {unsold > 0 &&
-        expired > 0 &&
-        muted(`${fmtQty(unsold)} unsold · ${fmtQty(expired)} expired`)}
+      {/* a click here is for the breakdown, not for opening the table row */}
+      <div className="inline-block" onClick={(event) => event.stopPropagation()}>
+        <FlavorQuantity
+          lines={entry.lines.filter((l) => BOTTLE_KINDS.includes(l.kind))}
+          size={size}
+          count={count}
+          noun={entry.type === "Issue" ? "bottles issued" : "bottles returned"}
+          splitKinds={mixed}
+        />
+      </div>
+      {mixed && muted(`${fmtQty(unsold)} unsold · ${fmtQty(expired)} expired`)}
     </>
   );
 }
@@ -306,8 +323,8 @@ const BOTTLE_COLUMNS: Column[] = [
       );
     },
   },
-  { header: "Large", cell: (e) => bottleCount(e.issuedLarge, e.unsoldLarge, e.expiredLarge) },
-  { header: "Small", cell: (e) => bottleCount(e.issuedSmall, e.unsoldSmall, e.expiredSmall) },
+  { header: "Large", cell: (e) => <BottleCount entry={e} size="Large" /> },
+  { header: "Small", cell: (e) => <BottleCount entry={e} size="Small" /> },
   { header: "Stock value", cell: (e) => (e.type === "Issue" ? figure(money(e.issued)) : dash) },
   {
     header: "Returned bottle value",
@@ -374,7 +391,7 @@ export function BottlesStatementTable({ entries, filtered }: RegisterProps) {
     <StatementTable
       entries={entries}
       columns={BOTTLE_COLUMNS}
-      lineKinds={["Issued", "Unsold", "Expired"]}
+      lineKinds={BOTTLE_KINDS}
       emptyMessage={
         filtered
           ? "Nothing moved for this distributor in these dates."

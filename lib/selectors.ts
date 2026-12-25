@@ -2,17 +2,14 @@ import {
   SALES,
   INCOME_PAYMENTS,
   INVENTORY,
-  DISTRIBUTORS,
 } from "../data/mockData";
-import { isWithin, sumInPeriod } from "./period";
+import { isWithin } from "./period";
 import { returnTotals, saleTotals } from "./salesUtils";
 import type {
   DateRange,
-  IncomePayment,
   SaleItem,
   InventoryCategory,
   InventoryItem,
-  Sale,
 } from "./types";
 
 /**
@@ -26,123 +23,6 @@ function ranked(map: Map<string, FlavorBottles>): FlavorBottles[] {
   return [...map.values()]
     .filter((f) => f.large !== 0 || f.small !== 0)
     .sort((a, b) => b.large + b.small - (a.large + a.small));
-}
-
-/** SUM(cash actually received) WHERE payment date is within the period.
- *  Reads income/payment records, not sales issued — a sale of 100,000 against
- *  which 60,000 was received contributes 60,000. */
-export function cashCollected(range: DateRange): number {
-  return sumInPeriod(INCOME_PAYMENTS, range, (p) => p.amount);
-}
-
-/** Value of sales issued in the period — the revenue side of profit & loss.
- *  Distinct from cashCollected, which only counts money actually received. */
-export function salesIssued(range: DateRange): number {
-  return sumInPeriod(SALES, range, (s) => saleTotalAmount(s));
-}
-
-export interface ProfitLoss {
-  cashCollected: number;
-  salesIssued: number;
-  expenses: number;
-  /** cash collected less expenses — the realised position for the period */
-  net: number;
-}
-
-/** The period's position. Expenses come from the API (getExpenses), so the
- *  caller passes their total in; cash and sales are still read here. */
-export function profitAndLoss(range: DateRange, expenses: number): ProfitLoss {
-  const collected = cashCollected(range);
-  return {
-    cashCollected: collected,
-    salesIssued: salesIssued(range),
-    expenses,
-    net: collected - expenses,
-  };
-}
-
-/** Total value of one sale, used by both the sales pages and P&L. */
-function saleTotalAmount(sale: Sale): number {
-  const large = sale.items.reduce((s, i) => s + i.large, 0);
-  const small = sale.items.reduce((s, i) => s + i.small, 0);
-  return large * sale.largePrice + small * sale.smallPrice;
-}
-
-/** Most recent sales, newest first. One transaction stays one row (spec §15). */
-export function recentSales(limit: number): Sale[] {
-  return sortedSales().slice(0, limit);
-}
-
-/** All sales, newest first. */
-export function sortedSales(): Sale[] {
-  return [...SALES].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-}
-
-/* ---------- one distributor, issues net of returns ---------- */
-
-/** A bottle count split by size. */
-export interface TradeBottles {
-  large: number;
-  small: number;
-  total: number;
-}
-
-/**
- * What a distributor has actually bought: bottles issued to them, less the
- * bottles they brought back with a payment.
- *
- * The two sides are separate records — an issue is a sale, a return rides on an
- * income payment — so "actually sold" exists only as this subtraction. 500 small
- * bottles taken across two visits, less 50 returned across two payments, is 450
- * sold; the flavor split nets off the same way. Lifetime figures, not
- * month-to-date: this answers "where does the account stand", which no
- * reporting period should narrow.
- */
-export interface DistributorTrade {
-  name: string;
-  /** issues recorded against them */
-  issues: number;
-  /** payments that brought at least one bottle back */
-  returnVisits: number;
-  issued: TradeBottles;
-  returned: TradeBottles;
-  /** issued less returned — the quantity actually sold */
-  net: TradeBottles;
-  /** the quantity issued per flavor, biggest first */
-  issuedByFlavor: FlavorBottles[];
-  /** the quantity returned per flavor, biggest first */
-  returnedByFlavor: FlavorBottles[];
-  /** the net quantity per flavor, biggest first; flavors fully returned drop out */
-  netByFlavor: FlavorBottles[];
-  issuedAmount: number;
-  /** credit for the bottles that came back, at the rates the payments record */
-  returnedAmount: number;
-  /** what they actually bought, after that credit — the value they owe for */
-  netAmount: number;
-  /** cash received from them across every payment */
-  received: number;
-  /**
-   * Where the account stands: received less what they owe for. Negative means
-   * they owe us (Due), positive that they have paid ahead (Exceed), zero
-   * settled. Stock leaves unpaid, so this is the whole point of the ledger.
-   *
-   * Always the position today, across every record — a balance is not a period
-   * figure, so narrowing the report to a month does not narrow what is owed.
-   */
-  balance: number;
-  /** ISO date of the latest issue or payment, or null when neither exists */
-  lastActivity: string | null;
-}
-
-export function distributorSales(name: string): Sale[] {
-  return sortedSales().filter((s) => s.distributor === name);
-}
-
-/** Payments from one distributor, newest first. */
-export function distributorPayments(name: string): IncomePayment[] {
-  return INCOME_PAYMENTS.filter((p) => p.distributor === name).sort(
-    (a, b) => b.date.localeCompare(a.date) || b.id - a.id,
-  );
 }
 
 /**
@@ -220,117 +100,6 @@ export function recentMovements(limit: number): DistributorMovement[] {
   return allMovements().slice(0, limit);
 }
 
-export function distributorTrade(name: string, range?: DateRange): DistributorTrade {
-  const allSales = distributorSales(name);
-  const allPayments = distributorPayments(name);
-  /* the quantities and values answer for the period asked about; the balance
-     below does not, because what is owed is owed whatever the report shows */
-  const sales = range ? allSales.filter((s) => isWithin(s.date, range)) : allSales;
-  const payments = range
-    ? allPayments.filter((p) => isWithin(p.date, range))
-    : allPayments;
-
-  /* the two directions are kept apart as well as netted: the profile states
-     the subtraction, so each side needs its own flavor split */
-  const issuedFlavors = new Map<string, FlavorBottles>();
-  const returnedFlavors = new Map<string, FlavorBottles>();
-  const entry = (map: Map<string, FlavorBottles>, flavor: string) => {
-    const found = map.get(flavor) ?? { flavor, large: 0, small: 0 };
-    map.set(flavor, found);
-    return found;
-  };
-
-  const issued = { large: 0, small: 0 };
-  const returned = { large: 0, small: 0 };
-  let issuedAmount = 0;
-  let returnedAmount = 0;
-
-  for (const sale of sales) {
-    for (const item of sale.items) {
-      issued.large += item.large;
-      issued.small += item.small;
-      const e = entry(issuedFlavors, item.flavor);
-      e.large += item.large;
-      e.small += item.small;
-    }
-    issuedAmount += saleTotalAmount(sale);
-  }
-
-  for (const payment of payments) {
-    const t = returnTotals(payment);
-    returned.large += t.large;
-    returned.small += t.small;
-    returnedAmount += t.totalAmt;
-    for (const item of payment.returns) {
-      const e = entry(returnedFlavors, item.flavor);
-      e.large += item.large;
-      e.small += item.small;
-    }
-  }
-
-  const net = { large: issued.large - returned.large, small: issued.small - returned.small };
-  const netAmount = issuedAmount - returnedAmount;
-  /* every payment counts towards the balance, including ones that brought no
-     bottles back — cash and stock are settled against the same account */
-  const received = payments.reduce((sum, p) => sum + p.amount, 0);
-
-  /* the account's standing position, from every record rather than the period */
-  const owedFor =
-    allSales.reduce((sum, s) => sum + saleTotalAmount(s), 0) -
-    allPayments.reduce((sum, p) => sum + returnTotals(p).totalAmt, 0);
-  const balance = allPayments.reduce((sum, p) => sum + p.amount, 0) - owedFor;
-
-  /* net per flavor: every flavor issued, less whatever came back of it */
-  const netFlavors = new Map<string, FlavorBottles>();
-  for (const f of issuedFlavors.values()) {
-    entry(netFlavors, f.flavor).large += f.large;
-    entry(netFlavors, f.flavor).small += f.small;
-  }
-  for (const f of returnedFlavors.values()) {
-    entry(netFlavors, f.flavor).large -= f.large;
-    entry(netFlavors, f.flavor).small -= f.small;
-  }
-  const dates = [...sales.map((s) => s.date), ...payments.map((p) => p.date)].sort();
-
-  return {
-    name,
-    issues: sales.length,
-    returnVisits: payments.filter((p) => returnTotals(p).qty > 0).length,
-    issued: { ...issued, total: issued.large + issued.small },
-    returned: { ...returned, total: returned.large + returned.small },
-    net: { ...net, total: net.large + net.small },
-    issuedByFlavor: ranked(issuedFlavors),
-    returnedByFlavor: ranked(returnedFlavors),
-    netByFlavor: ranked(netFlavors),
-    issuedAmount,
-    returnedAmount,
-    netAmount,
-    received,
-    balance,
-    lastActivity: dates.length ? dates[dates.length - 1] : null,
-  };
-}
-
-/**
- * Every distributor who traded in the period, biggest net purchase first.
- *
- * One row per distributor, however many times they took stock — the Sales &
- * Distribution list reports what each account bought, not each visit.
- * Distributors with nothing in the period are left out rather than listed as
- * zeroes; the Distributors page is the register of who exists.
- */
-export function distributorTrades(range?: DateRange): DistributorTrade[] {
-  return DISTRIBUTORS.map((d) => distributorTrade(d.name, range))
-    .filter((t) => t.issues > 0 || t.returned.total > 0)
-    .sort((a, b) => b.netAmount - a.netAmount);
-}
-
-export function incomeInPeriod(range: DateRange) {
-  return INCOME_PAYMENTS.filter((p) => isWithin(p.date, range)).sort(
-    (a, b) => b.date.localeCompare(a.date) || b.id - a.id,
-  );
-}
-
 /** Inventory filtered by category; `"All"` returns everything. */
 export function inventoryByCategory(
   category: InventoryCategory | "All",
@@ -405,20 +174,6 @@ export function bottlesSoldByFlavor(range: DateRange): FlavorBottles[] {
       entry.large += sign * item.large;
       entry.small += sign * item.small;
       totals.set(item.flavor, entry);
-    }
-  }
-  return ranked(totals);
-}
-
-/** Per-flavor lists added together, biggest holding first. */
-export function combineFlavorBottles(lists: FlavorBottles[][]): FlavorBottles[] {
-  const totals = new Map<string, FlavorBottles>();
-  for (const list of lists) {
-    for (const f of list) {
-      const entry = totals.get(f.flavor) ?? { flavor: f.flavor, large: 0, small: 0 };
-      entry.large += f.large;
-      entry.small += f.small;
-      totals.set(f.flavor, entry);
     }
   }
   return ranked(totals);

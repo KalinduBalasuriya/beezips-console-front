@@ -1,20 +1,19 @@
 import Link from "next/link";
-import { distributorRoute } from "../../lib/routes";
+import { distributorIdRoute } from "../../lib/routes";
 import { money, qty as fmtQty, EMPTY_VALUE } from "../../lib/format";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import { EmptyState } from "../ui/States";
 import HoverBreakdown, { type BreakdownRow } from "../ui/HoverBreakdown";
-import BalancePill from "../ui/BalancePill";
-import type { BottleSize } from "../../lib/types";
-import type { DistributorTrade } from "../../lib/selectors";
+import AccountBadge from "../distributors/AccountBadge";
+import type { SalesDistributionRowDto } from "../../lib/api/types";
 
 interface DistributorTotalsTableProps {
-  trades: DistributorTrade[];
+  rows: SalesDistributionRowDto[];
   emptyMessage: string;
 }
 
 /**
- * Where every distributor's account stands: bottles they have taken, less the
+ * What each distributor bought in the window: bottles they took, less the
  * bottles they brought back, with the flavor split and what it came to.
  *
  * One row per distributor, not per visit. A distributor who took stock three
@@ -24,37 +23,38 @@ interface DistributorTotalsTableProps {
  * the visit-by-visit history.
  */
 export default function DistributorTotalsTable({
-  trades,
+  rows,
   emptyMessage,
 }: DistributorTotalsTableProps) {
-  if (trades.length === 0) return <EmptyState message={emptyMessage} />;
+  if (rows.length === 0) return <EmptyState message={emptyMessage} />;
 
   /**
    * Net quantity for one size, with the flavors behind it and the deduction
    * that produced it. `dense` is the card rendering: smaller type, but a full
    * 44px tap target, since on a phone the breakdown is only reachable by touch.
    */
-  const sizeCell = (trade: DistributorTrade, size: BottleSize, dense = false) => {
-    const key = size === "LARGE" ? "large" : "small";
-    const label = size === "LARGE" ? "Large" : "Small";
-    const net = trade.net[key];
-    const returned = trade.returned[key];
-    const issued = trade.issued[key];
+  const sizeCell = (row: SalesDistributionRowDto, key: "large" | "small", dense = false) => {
+    const label = key === "large" ? "Large" : "Small";
+    const { issued, returned, net, byFlavor } = row[key];
 
-    if (issued === 0) {
+    if (issued === 0 && returned === 0) {
       return (
         <span
           style={{ fontFamily: FONT_MONO, color: C.ink400 }}
-          aria-label={`No ${label.toLowerCase()} bottles issued`}
+          aria-label={`No ${label.toLowerCase()} bottles issued or returned`}
         >
           {EMPTY_VALUE}
         </span>
       );
     }
 
-    const rows: BreakdownRow[] = trade.netByFlavor
-      .filter((f) => f[key] > 0)
-      .map((f) => ({ label: f.flavor, value: fmtQty(f[key]) }));
+    /* every flavor is listed, even at or below zero, so the rows add up to
+       the net */
+    const breakdown: BreakdownRow[] = byFlavor.map((f) => ({
+      label: f.flavorName,
+      value: fmtQty(f.net),
+      note: f.returned > 0 ? `${fmtQty(f.issued)} − ${fmtQty(f.returned)}` : undefined,
+    }));
 
     return (
       <HoverBreakdown
@@ -69,12 +69,12 @@ export default function DistributorTotalsTable({
               className="block text-[11px]"
               style={{ fontFamily: FONT_MONO, color: C.ink400 }}
             >
-              {returned > 0 ? `${fmtQty(issued)} − ${fmtQty(returned)}` : "none returned"}
+              {fmtQty(issued)} − {fmtQty(returned)}
             </span>
           </span>
         }
         title={`${label} bottles by flavor, net of returns`}
-        rows={rows}
+        rows={breakdown}
         total={fmtQty(net)}
         totalLabel="Net"
         ariaLabel={`${fmtQty(net)} ${label.toLowerCase()} bottles sold after returns. Show breakdown by flavor`}
@@ -83,66 +83,55 @@ export default function DistributorTotalsTable({
     );
   };
 
-  const nameCell = (trade: DistributorTrade) => (
+  const nameCell = (row: SalesDistributionRowDto) => (
     <Link
-      href={distributorRoute(trade.name)}
+      href={distributorIdRoute(row.distributorId)}
       className="font-medium hover:underline"
       style={{ color: C.brandInk }}
     >
-      {trade.name}
+      {row.name}
     </Link>
   );
 
-  const headers = ["Distributor", "Large", "Small", "Total bottles", "Total amount", "Status"];
+  const visits = (row: SalesDistributionRowDto) =>
+    `${row.issueCount} ${row.issueCount === 1 ? "issue" : "issues"} · ${row.returnCount} ${row.returnCount === 1 ? "return" : "returns"}`;
+
+  const headers = ["Distributor", "Large", "Small", "Total amount", "Status"];
 
   return (
     <>
       {/* mobile / tablet: one card per distributor */}
       <div className="md:hidden space-y-2.5">
-        {trades.map((t) => (
+        {rows.map((t) => (
           <div
-            key={t.name}
+            key={t.distributorId}
             className="rounded-xl p-3"
             style={{ background: C.card, border: `1px solid ${C.line}`, fontFamily: FONT_BODY }}
           >
             <div className="flex items-start justify-between gap-2">
               <span className="text-[13px] font-semibold leading-tight">{nameCell(t)}</span>
-              <BalancePill balance={t.balance} dense />
+              <AccountBadge balance={t.balance} dense />
             </div>
 
             <p className="text-[11px] mt-0.5" style={{ color: C.ink400 }}>
-              {t.issues} {t.issues === 1 ? "issue" : "issues"}
-              {t.returnVisits > 0
-                ? ` · ${t.returnVisits} ${t.returnVisits === 1 ? "return" : "returns"}`
-                : ""}
+              {visits(t)}
             </p>
 
             <div
-              className="mt-2 pt-2 grid grid-cols-3 gap-2"
+              className="mt-2 pt-2 grid grid-cols-2 gap-2"
               style={{ borderTop: `1px solid ${C.line}` }}
             >
               <div>
                 <p className="text-[10px] uppercase tracking-wide" style={{ color: C.ink400 }}>
                   Large
                 </p>
-                <div className="mt-0.5">{sizeCell(t, "LARGE", true)}</div>
+                <div className="mt-0.5">{sizeCell(t, "large", true)}</div>
               </div>
               <div>
                 <p className="text-[10px] uppercase tracking-wide" style={{ color: C.ink400 }}>
                   Small
                 </p>
-                <div className="mt-0.5">{sizeCell(t, "SMALL", true)}</div>
-              </div>
-              <div className="text-right">
-                <p className="text-[10px] uppercase tracking-wide" style={{ color: C.ink400 }}>
-                  Bottles
-                </p>
-                <p
-                  className="text-[13px] font-semibold mt-0.5"
-                  style={{ fontFamily: FONT_MONO, color: C.ink900 }}
-                >
-                  {fmtQty(t.net.total)}
-                </p>
+                <div className="mt-0.5">{sizeCell(t, "small", true)}</div>
               </div>
             </div>
 
@@ -157,7 +146,7 @@ export default function DistributorTotalsTable({
                 className="text-[13px] font-semibold"
                 style={{ fontFamily: FONT_MONO, color: C.ink900 }}
               >
-                {money(t.netAmount)}
+                {money(t.valueAfterReturns)}
               </span>
             </div>
           </div>
@@ -187,33 +176,24 @@ export default function DistributorTotalsTable({
               </tr>
             </thead>
             <tbody>
-              {trades.map((t) => (
-                <tr key={t.name} style={{ borderTop: `1px solid ${C.line}` }}>
+              {rows.map((t) => (
+                <tr key={t.distributorId} style={{ borderTop: `1px solid ${C.line}` }}>
                   <td className="px-5 py-3 align-top">
                     {nameCell(t)}
                     <p className="text-[11px] mt-0.5" style={{ color: C.ink400 }}>
-                      {t.issues} {t.issues === 1 ? "issue" : "issues"}
-                      {t.returnVisits > 0
-                        ? ` · ${t.returnVisits} ${t.returnVisits === 1 ? "return" : "returns"}`
-                        : ""}
+                      {visits(t)}
                     </p>
                   </td>
-                  <td className="px-5 py-3 align-top">{sizeCell(t, "LARGE")}</td>
-                  <td className="px-5 py-3 align-top">{sizeCell(t, "SMALL")}</td>
-                  <td
-                    className="px-5 py-3 align-top whitespace-nowrap"
-                    style={{ fontFamily: FONT_MONO, color: C.ink600 }}
-                  >
-                    {fmtQty(t.net.total)}
-                  </td>
+                  <td className="px-5 py-3 align-top">{sizeCell(t, "large")}</td>
+                  <td className="px-5 py-3 align-top">{sizeCell(t, "small")}</td>
                   <td
                     className="px-5 py-3 font-medium whitespace-nowrap align-top"
                     style={{ fontFamily: FONT_MONO, color: C.ink900 }}
                   >
-                    {money(t.netAmount)}
+                    {money(t.valueAfterReturns)}
                   </td>
                   <td className="px-5 py-3 align-top">
-                    <BalancePill balance={t.balance} />
+                    <AccountBadge balance={t.balance} />
                   </td>
                 </tr>
               ))}

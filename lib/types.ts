@@ -9,28 +9,11 @@ export interface NavItem {
   children?: NavItem[];
 }
 
-/**
- * A distributor account.
- *
- * What they owe is deliberately absent: stock goes out unpaid, money and empty
- * bottles come back later, so the balance is the sum of those records rather
- * than a figure kept alongside them. distributorTrade() in lib/selectors.ts
- * derives it, and nothing can drift out of step with the ledger.
- */
-export interface Distributor {
-  id: number;
-  name: string;
-  /** ISO business date this distributor was taken on, yyyy-mm-dd */
-  joined: string;
-}
-
 export interface SaleItem {
   flavor: string;
   large: number;
   small: number;
 }
-
-export type SaleStatus = "Paid" | "Due" | "Exceed";
 
 export interface Sale {
   id: number;
@@ -40,8 +23,6 @@ export interface Sale {
   items: SaleItem[];
   largePrice: number;
   smallPrice: number;
-  status: SaleStatus;
-  statusAmt?: number;
 }
 
 export interface SaleTotals {
@@ -132,20 +113,12 @@ export interface IncomePayment {
   /** ISO business date, yyyy-mm-dd */
   date: string;
   distributor: string;
-  amount: number;
-  method: PaymentMethod;
   /** bottles brought back with the payment, per flavor and size */
   returns: SaleItem[];
   /** rate each returned large bottle is credited at */
   largePrice: number;
   /** rate each returned small bottle is credited at */
   smallPrice: number;
-  reference?: string;
-}
-
-export interface StatusStyleEntry {
-  bg: string;
-  fg: string;
 }
 
 export type ModalType =

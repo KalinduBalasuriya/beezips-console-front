@@ -7,6 +7,8 @@ export interface BreakdownRow {
   label: string;
   /** already formatted — the caller owns units and separators */
   value: string;
+  /** muted working shown beside the value, e.g. "370 − 51" */
+  note?: string;
 }
 
 interface HoverBreakdownProps {
@@ -183,6 +185,11 @@ export default function HoverBreakdown({
                       className="py-1.5 text-right whitespace-nowrap"
                       style={{ fontFamily: FONT_MONO, color: C.ink700 }}
                     >
+                      {r.note && (
+                        <span className="mr-2 text-[11px]" style={{ color: C.ink400 }}>
+                          {r.note}
+                        </span>
+                      )}
                       {r.value}
                     </td>
                   </tr>

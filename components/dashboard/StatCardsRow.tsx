@@ -2,10 +2,9 @@
 
 import { Wallet, Receipt, TrendingUp } from "lucide-react";
 import { money } from "../../lib/format";
-import { cashCollected, profitAndLoss } from "../../lib/selectors";
-import { selectExpensesTotal, useGetExpensesQuery } from "../../store/api/expensesApi";
+import { useGetMonthlyProfitAndLossQuery } from "../../store/api/profitAndLossApi";
 import { useGetSpendingSummaryQuery } from "../../store/api/spendingApi";
-import { periodLabel } from "../../lib/period";
+import { monthLabel, periodLabel } from "../../lib/period";
 import { ROUTES } from "../../lib/routes";
 import StatCard from "../ui/StatCard";
 import BottlesProducedStatCard from "./BottlesProducedStatCard";
@@ -19,9 +18,10 @@ interface StatCardsRowProps {
 }
 
 /**
- * The three month-to-date headline figures (spec §6).
+ * The dashboard's headline figures (spec §6).
  *
- * Every value covers the first of the current month through today, and each
+ * Values cover the first of the current month through today, except profit /
+ * loss, which is the calendar month's report and is labelled as such. Each
  * "View all" links to the same route its sidebar entry does — no dashboard-only
  * pages (spec §10, §36).
  */
@@ -39,19 +39,27 @@ export default function StatCardsRow({ range, state }: StatCardsRowProps) {
   /* no figure rather than a misleading 0 when the API can't be reached */
   const spendingReady = !!range && !!spendingQuery.data && !spendingQuery.isError;
 
-  /* profit / loss still nets cash collected against operating expenses only:
-     the same getExpenses query, for the same month-to-date window, that the
-     Spendings page's Expenses view opens on */
-  const expensesQuery = useGetExpensesQuery(
-    range ? { from: range.start, to: range.end } : { from: "", to: "" },
+  /* cash collected and profit / loss both come from this month's profit and
+     loss report, the one the Profit & Loss page shows */
+  const plQuery = useGetMonthlyProfitAndLossQuery(
+    range
+      ? { year: Number(range.start.slice(0, 4)), month: Number(range.start.slice(5, 7)) }
+      : { year: 0, month: 0 },
     { skip: !range },
   );
-  const expenses = selectExpensesTotal(expensesQuery.data);
-  const expensesLoading = loading || expensesQuery.isLoading || expensesQuery.isFetching;
+  /* the report carries the whole month's depreciation, so the profit / loss
+     card names the month instead of saying "month to date" */
+  const plMonth = range
+    ? monthLabel({
+        year: Number(range.start.slice(0, 4)),
+        month: Number(range.start.slice(5, 7)) - 1,
+      })
+    : undefined;
+  const plLoading = loading || plQuery.isLoading || plQuery.isFetching;
   /* no figure rather than a misleading 0 when the API can't be reached */
-  const expensesReady = !!range && !!expensesQuery.data && !expensesQuery.isError;
+  const pl = range && !plQuery.isError ? plQuery.data : undefined;
 
-  const net = range && expensesReady ? profitAndLoss(range, expenses).net : null;
+  const net = pl ? pl.netProfit : null;
   const profitable = (net ?? 0) >= 0;
 
   return (
@@ -65,8 +73,9 @@ export default function StatCardsRow({ range, state }: StatCardsRowProps) {
       <StatCard
         icon={Wallet}
         label="Cash collected"
-        value={range ? money(cashCollected(range)) : null}
-        loading={loading}
+        /* money only, as on the Income page: empty bottles are left out */
+        value={pl ? money(pl.cashCollected.payments) : null}
+        loading={plLoading}
         sub={sub}
         viewAllHref={ROUTES.financeIncome}
         viewAllLabel="View all income"
@@ -87,12 +96,12 @@ export default function StatCardsRow({ range, state }: StatCardsRowProps) {
         icon={TrendingUp}
         label="Profit / loss"
         value={net !== null ? money(net) : null}
-        loading={expensesLoading}
+        loading={plLoading}
         /* the pill names the outcome, so the meaning is not carried by colour
            alone, and unlike `sub` it stays visible on a phone */
         trend={net === null ? undefined : profitable ? "Profit" : "Loss"}
         trendUp={profitable}
-        sub={sub}
+        sub={plMonth}
         viewAllHref={ROUTES.financeProfitLoss}
         viewAllLabel="View profit and loss"
       />

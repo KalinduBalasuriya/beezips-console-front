@@ -1,17 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
 import Link from "next/link";
 import { Users, ChevronRight } from "lucide-react";
-import { distributorTrade } from "../../lib/selectors";
 import { distributorIdRoute } from "../../lib/routes";
-import { accountBalance } from "../../lib/distributor";
-import { money } from "../../lib/format";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import { useGetDistributorsQuery } from "../../store/api/distributorsApi";
 import PageHeader from "../ui/PageHeader";
-import BalancePill from "../ui/BalancePill";
 import { EmptyState, ErrorState, Skeleton } from "../ui/States";
+import AccountBadge from "./AccountBadge";
 import AddDistributorButton from "./AddDistributorButton";
 
 /** Small grey tag for an account the API reports as no longer active. */
@@ -29,24 +25,8 @@ function InactiveTag() {
 export default function DistributorsPage() {
   const { data, isLoading, isError, isFetching, refetch } = useGetDistributorsQuery();
 
-  /* who the distributors are comes from the API. What they have bought and
-     where the account stands still comes from the sales ledger, matched by
-     name, until sales and payments are served by the API too. */
-  const rows = useMemo(
-    () =>
-      (data ?? []).map((d) => {
-        const trade = distributorTrade(d.name);
-        return {
-          ...d,
-          salesCount: trade.issues,
-          totalValue: trade.netAmount,
-          balance: accountBalance(trade.balance, d.openingBalance),
-        };
-      }),
-    [data],
-  );
-
-  const owing = rows.filter((r) => r.balance < 0).length;
+  const rows = data ?? [];
+  const owing = rows.filter((d) => d.status === "Due").length;
 
   return (
     <div className="px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-7">
@@ -95,15 +75,7 @@ export default function DistributorsPage() {
                         </p>
                       )}
                     </div>
-                    <BalancePill balance={d.balance} dense />
-                  </div>
-                  <div className="mt-2 pt-2 flex items-center justify-between gap-2" style={{ borderTop: `1px solid ${C.line}` }}>
-                    <span className="text-[11px]" style={{ color: C.ink400 }}>
-                      {d.salesCount} {d.salesCount === 1 ? "sale" : "sales"}
-                    </span>
-                    <span className="text-[13px] font-semibold" style={{ fontFamily: FONT_MONO, color: C.ink900 }}>
-                      {money(d.totalValue)}
-                    </span>
+                    <AccountBadge balance={d.balance} dense />
                   </div>
                 </Link>
               );
@@ -116,13 +88,11 @@ export default function DistributorsPage() {
               <table className="w-full text-sm" style={{ fontFamily: FONT_BODY }}>
                 <thead>
                   <tr style={{ color: C.ink400 }}>
-                    {["Distributor", "Phone", "Sales", "Total value", "Balance", ""].map((h, i) => (
+                    {["Distributor", "Phone", "Balance", ""].map((h, i) => (
                       <th
                         key={h || i}
                         scope="col"
-                        className={`font-medium px-5 py-2.5 text-xs uppercase tracking-wide whitespace-nowrap ${
-                          h === "Total value" ? "text-right" : "text-left"
-                        }`}
+                        className="text-left font-medium px-5 py-2.5 text-xs uppercase tracking-wide whitespace-nowrap"
                       >
                         {h}
                       </th>
@@ -146,17 +116,8 @@ export default function DistributorsPage() {
                         <td className="px-5 py-3 whitespace-nowrap" style={{ fontFamily: FONT_MONO, color: C.ink600 }}>
                           {d.phone || "—"}
                         </td>
-                        <td className="px-5 py-3" style={{ fontFamily: FONT_MONO, color: C.ink600 }}>
-                          {d.salesCount}
-                        </td>
-                        <td
-                          className="px-5 py-3 text-right font-medium whitespace-nowrap"
-                          style={{ fontFamily: FONT_MONO, color: C.ink900 }}
-                        >
-                          {money(d.totalValue)}
-                        </td>
                         <td className="px-5 py-3">
-                          <BalancePill balance={d.balance} />
+                          <AccountBadge balance={d.balance} />
                         </td>
                         <td className="px-5 py-3 text-right">
                           <Link
