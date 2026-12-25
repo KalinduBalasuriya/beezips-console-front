@@ -15,6 +15,7 @@ export const ROUTES = {
   financeIncome: "/finance/income",
   financeProfitLoss: "/finance/profit-loss",
   reports: "/reports",
+  reportsReturnedBottles: "/reports/returned-bottles",
 } as const;
 
 /** Profile route for one distributor: who they are, what they owe, what they

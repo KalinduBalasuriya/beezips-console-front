@@ -3,7 +3,8 @@ import type { LucideIcon } from "lucide-react";
 export interface NavItem {
   label: string;
   icon: LucideIcon;
-  /** route this item links to; omitted for group parents, which only expand */
+  /** route this item links to; a group parent only expands, but one with a
+   *  page of its own (Reports) sets it so the group shows as active there */
   href?: string;
   /** collapsible submenu (Finance → Expenses / Income / Profit & Loss) */
   children?: NavItem[];

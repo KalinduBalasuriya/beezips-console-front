@@ -6,6 +6,7 @@ import {
   Boxes,
   Users,
   FileBarChart,
+  Undo2,
   Wallet,
   Receipt,
   HandCoins,
@@ -42,7 +43,18 @@ export const NAV: NavItem[] = [
       },
     ],
   },
-  { label: "Reports", icon: FileBarChart, href: ROUTES.reports },
+  {
+    label: "Reports",
+    icon: FileBarChart,
+    href: ROUTES.reports,
+    children: [
+      {
+        label: "Returned bottles",
+        icon: Undo2,
+        href: ROUTES.reportsReturnedBottles,
+      },
+    ],
+  },
 ];
 
 export const INVENTORY_CATEGORIES: InventoryCategory[] = [

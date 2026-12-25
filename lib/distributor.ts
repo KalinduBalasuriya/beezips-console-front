@@ -42,9 +42,16 @@ export function sizeCounts(small: number, large: number): string {
   return `${qty(small)} small · ${qty(large)} large`;
 }
 
+const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+
 /** "Small" / "Large", whatever case the API sent it in. */
 export function bottleSizeLabel(size: string | null): string {
-  return size ? size.charAt(0).toUpperCase() + size.slice(1).toLowerCase() : "";
+  return size ? capitalised(size) : "";
+}
+
+/** "Unsold" / "Expired", whatever case the API sent it in. */
+export function returnConditionLabel(condition: string): string {
+  return capitalised(condition);
 }
 
 export function paymentMethodLabel(method: string | null): string {

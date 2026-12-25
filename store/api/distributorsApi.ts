@@ -24,6 +24,12 @@ export const distributorsApi = baseApi.injectEndpoints({
       ],
     }),
 
+    /* inactive ones too, for filtering past records */
+    getAllDistributors: build.query<DistributorDto[], void>({
+      query: () => ({ url: "/distributors", params: { includeInactive: true } }),
+      providesTags: [{ type: "Distributor", id: "LIST" }],
+    }),
+
     getDistributorById: build.query<DistributorDto, number>({
       query: (id) => `/distributors/${id}`,
       providesTags: (_result, _error, id) => [{ type: "Distributor", id }],
@@ -63,6 +69,7 @@ export const distributorsApi = baseApi.injectEndpoints({
 
 export const {
   useGetDistributorsQuery,
+  useGetAllDistributorsQuery,
   useGetDistributorByIdQuery,
   useGetDistributorAccountQuery,
   useGetDistributorStatementQuery,

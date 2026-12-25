@@ -16,7 +16,9 @@ interface HoverBreakdownProps {
   trigger: ReactNode;
   /** heading above the rows, e.g. "Large bottles by flavor" */
   title: string;
-  rows: BreakdownRow[];
+  rows?: BreakdownRow[];
+  /** shown instead of the rows, e.g. a note */
+  content?: ReactNode;
   /** optional footer line, shown as a Total row */
   total?: string;
   /** label for the total row; ignored when `total` is absent */
@@ -44,7 +46,8 @@ interface HoverBreakdownProps {
 export default function HoverBreakdown({
   trigger,
   title,
-  rows,
+  rows = [],
+  content,
   total,
   totalLabel = "Total",
   ariaLabel,
@@ -166,7 +169,9 @@ export default function HoverBreakdown({
             {title}
           </p>
 
-          {rows.length === 0 ? (
+          {content ? (
+            content
+          ) : rows.length === 0 ? (
             <p className="text-xs" style={{ fontFamily: FONT_BODY, color: C.ink400 }}>
               No breakdown available.
             </p>

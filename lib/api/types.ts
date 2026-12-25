@@ -758,6 +758,62 @@ export interface DashboardSummaryDto {
   profitOrLoss: number;
 }
 
+/** Why a bottle came back; either casing may arrive. */
+export type ReturnedBottleCondition = "Unsold" | "Expired" | "UNSOLD" | "EXPIRED";
+
+/** GET /returned-bottles; every filter is optional, and leaving one out means
+ *  all time, both conditions or all distributors. */
+export interface GetReturnedBottlesArgs {
+  /** ISO yyyy-mm-dd, inclusive */
+  from?: string;
+  /** ISO yyyy-mm-dd, inclusive */
+  to?: string;
+  condition?: "Unsold" | "Expired";
+  distributorId?: number;
+}
+
+export interface ReturnedBottlesByFlavorDto {
+  flavorId: number;
+  flavorName: string;
+  smallBottles: number;
+  largeBottles: number;
+  totalBottles: number;
+  value: number;
+}
+
+export interface ReturnedBottleRowDto {
+  incomeId: number;
+  /** ISO yyyy-mm-dd */
+  date: string;
+  distributorId: number;
+  distributorName: string;
+  flavorId: number;
+  flavorName: string;
+  bottleSize: ApiBottleSize;
+  condition: ReturnedBottleCondition;
+  quantity: number;
+  unitPrice: number;
+  /** credit given: quantity × the distributor's last issue price */
+  value: number;
+  /** the income's notes */
+  notes: string | null;
+}
+
+/** Response of GET /returned-bottles; the totals cover every row. */
+export interface ReturnedBottlesReportDto {
+  from: string | null;
+  to: string | null;
+  condition: ReturnedBottleCondition | null;
+  distributorId: number | null;
+  smallBottles: number;
+  largeBottles: number;
+  totalBottles: number;
+  totalValue: number;
+  byFlavor: ReturnedBottlesByFlavorDto[];
+  /** newest first */
+  rows: ReturnedBottleRowDto[];
+}
+
 /** RFC 7807 problem details, as returned by the API's exception handler.
  *  `errors` is a list of messages for a validation failure (400). */
 export interface ProblemDetails {
