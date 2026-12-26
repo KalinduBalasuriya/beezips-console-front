@@ -814,6 +814,84 @@ export interface ReturnedBottlesReportDto {
   rows: ReturnedBottleRowDto[];
 }
 
+export type BottleMovementType = "Issued" | "Returned";
+
+/** GET /bottle-movements; every filter is optional, the API does the paging. */
+export interface GetBottleMovementsArgs {
+  /** ISO yyyy-mm-dd, inclusive */
+  from?: string;
+  /** ISO yyyy-mm-dd, inclusive */
+  to?: string;
+  type?: BottleMovementType;
+  distributorId?: number;
+  page: number;
+  /** 1–100 */
+  pageSize: number;
+}
+
+export interface BottleMovementFlavorDto {
+  flavorId: number;
+  flavorName: string;
+  quantity: number;
+  /** returns only */
+  unsold: number;
+  /** returns only */
+  expired: number;
+}
+
+/** The bottles of one size on a movement. */
+export interface BottleMovementSizeDto {
+  quantity: number;
+  /** null when quantity is 0 */
+  unitPrice: number | null;
+  unsold: number;
+  expired: number;
+  byFlavor: BottleMovementFlavorDto[];
+}
+
+/** One stock issue, or the bottles that came back with one income. */
+export interface BottleMovementDto {
+  /** ISO yyyy-mm-dd */
+  date: string;
+  type: BottleMovementType;
+  /** the issue's or income's id; unique only within its type */
+  referenceId: number;
+  distributorId: number;
+  distributorName: string;
+  large: BottleMovementSizeDto;
+  small: BottleMovementSizeDto;
+  /** 0 for a return */
+  stockValue: number;
+  /** unsold + expired; 0 for an issue */
+  returnedValue: number;
+  unsoldValue: number;
+  expiredValue: number;
+  notes: string | null;
+}
+
+/** Response of GET /bottle-movements. */
+export interface BottleMovementsDto {
+  from: string | null;
+  to: string | null;
+  type: BottleMovementType | null;
+  distributorId: number | null;
+  page: number;
+  pageSize: number;
+  /** every matching movement, not only this page */
+  totalCount: number;
+  /** over every matching movement, not only this page */
+  totals: {
+    issuedValue: number;
+    issuedLarge: number;
+    issuedSmall: number;
+    returnedValue: number;
+    returnedLarge: number;
+    returnedSmall: number;
+  };
+  /** newest first */
+  items: BottleMovementDto[];
+}
+
 /** RFC 7807 problem details, as returned by the API's exception handler.
  *  `errors` is a list of messages for a validation failure (400). */
 export interface ProblemDetails {

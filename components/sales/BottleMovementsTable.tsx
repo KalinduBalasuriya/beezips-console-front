@@ -1,31 +1,94 @@
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
-import { distributorRoute } from "../../lib/routes";
-import { money, shortDate, EMPTY_VALUE } from "../../lib/format";
+import type { BottleMovementDto } from "../../lib/api/types";
+import { money, EMPTY_VALUE } from "../../lib/format";
+import { dateText } from "../../lib/period";
+import { distributorIdRoute } from "../../lib/routes";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
-import SaleSizeCell from "./SaleSizeCell";
-import type { DistributorMovement } from "../../lib/selectors";
-
-interface BottleMovementsTableProps {
-  movements: DistributorMovement[];
-  emptyMessage: string;
-  /** on the dashboard the rows span every account, so each names its own */
-  showDistributor?: boolean;
-  /** a closing figure under the table, e.g. stock value after returns */
-  footer?: { label: string; value: string };
-  /** where the card layout gives way to the table */
-  cardBreakpoint?: "md" | "lg";
-}
+import NotesIcon from "../ui/NotesIcon";
+import PricedBottles, { MutedPair } from "./PricedBottles";
 
 /** Green going out, red coming back — and never colour alone: each row also
  *  says which way it went, for anyone who cannot tell the two hues apart. */
 const TONE = {
-  ISSUE: { fg: C.success, label: "Issued", Icon: ArrowUpRight },
-  RETURN: { fg: C.danger, label: "Returned", Icon: ArrowDownLeft },
+  Issued: { fg: C.success, Icon: ArrowUpRight },
+  Returned: { fg: C.danger, Icon: ArrowDownLeft },
 } as const;
 
+const HEADERS = [
+  "Date",
+  "Distributor",
+  "Large",
+  "Small",
+  "Stock value",
+  "Returned bottle value",
+];
+
+/** an issue and an income can share an id, so the type is part of the key */
+const rowKey = (m: BottleMovementDto) => `${m.type}-${m.referenceId}`;
+
+function KindLabel({ type }: { type: BottleMovementDto["type"] }) {
+  const { fg, Icon } = TONE[type];
+  return (
+    <span
+      className="inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap"
+      style={{ color: fg }}
+    >
+      <Icon size={11} aria-hidden /> {type}
+    </span>
+  );
+}
+
+function NameCell({ movement: m }: { movement: BottleMovementDto }) {
+  return (
+    <span className="flex items-center gap-1 min-w-0">
+      <Link
+        href={distributorIdRoute(m.distributorId)}
+        className="font-medium min-w-0 break-words py-1.5 -my-1.5 hover:underline"
+        style={{ color: C.brandInk }}
+      >
+        {m.distributorName}
+      </Link>
+      <NotesIcon notes={m.notes} subject={`${m.distributorName}, ${dateText(m.date)}`} />
+    </span>
+  );
+}
+
+function BottlesCell({ movement: m, size }: { movement: BottleMovementDto; size: "Large" | "Small" }) {
+  const bottles = size === "Large" ? m.large : m.small;
+  return (
+    <PricedBottles
+      {...bottles}
+      size={size}
+      direction={m.type === "Issued" ? "issued" : "returned"}
+      tableFrom="lg"
+    />
+  );
+}
+
+/** What the movement was worth, with a return's two kinds under it. */
+function ValueCell({ movement: m }: { movement: BottleMovementDto }) {
+  const issued = m.type === "Issued";
+  return (
+    <>
+      <span
+        className="font-semibold whitespace-nowrap"
+        style={{ fontFamily: FONT_MONO, color: TONE[m.type].fg }}
+      >
+        {money(issued ? m.stockValue : m.returnedValue)}
+      </span>
+      {!issued && m.unsoldValue > 0 && m.expiredValue > 0 && (
+        <MutedPair
+          first={`Unsold ${money(m.unsoldValue)}`}
+          second={`Expired ${money(m.expiredValue)}`}
+        />
+      )}
+    </>
+  );
+}
+
 /**
- * The bottle ledger: every issue and every return, newest first.
+ * The bottle ledger: every issue and every return, in the order given.
  *
  * Stock leaves the factory unpaid and unsold bottles come back days later with
  * a payment, so both directions are records of the same kind and belong in one
@@ -33,159 +96,69 @@ const TONE = {
  * value, and the two sit in columns of their own rather than being added into a
  * figure that hides which way the bottles went.
  *
- * No Flavors column — each quantity reveals its own flavors on hover or tap.
- *
- * Shared by a distributor's own page, where it is filtered to one account and
- * closes with that account's total, and by the dashboard, where it spans every
- * account and names each one.
+ * Shared by the dashboard, for the latest few, and the Bottle movements page.
  */
-export default function BottleMovementsTable({
-  movements,
-  emptyMessage,
-  showDistributor = false,
-  footer,
-  cardBreakpoint = "lg",
-}: BottleMovementsTableProps) {
-  const hide = cardBreakpoint === "md" ? "md:hidden" : "lg:hidden";
-  const show = cardBreakpoint === "md" ? "hidden md:block" : "hidden lg:block";
-
-  /** which way the bottles went, said in words as well as in colour */
-  const kindLabel = (m: DistributorMovement) => {
-    const { fg, label, Icon } = TONE[m.kind];
-    return (
-      <span
-        className="inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap"
-        style={{ color: fg }}
-      >
-        <Icon size={11} aria-hidden /> {label}
-      </span>
-    );
-  };
-
-  const nameCell = (m: DistributorMovement) => (
-    <Link
-      href={distributorRoute(m.distributor)}
-      className="font-medium hover:underline"
-      style={{ color: C.brandInk }}
-    >
-      {m.distributor}
-    </Link>
-  );
-
-  /** the value of the movement, in the column that belongs to its direction */
-  const valueCell = (m: DistributorMovement, kind: DistributorMovement["kind"]) => {
-    if (m.kind !== kind) {
-      return <span style={{ fontFamily: FONT_MONO, color: C.ink400 }}>{EMPTY_VALUE}</span>;
-    }
-    return (
-      <span style={{ fontFamily: FONT_MONO, color: TONE[kind].fg, fontWeight: 600 }}>
-        {money(m.amount)}
-      </span>
-    );
-  };
-
-  /** the flavors on a return read as "bottles returned" in its breakdown */
-  const noun = (m: DistributorMovement) =>
-    m.kind === "RETURN" ? "bottles returned" : "bottles";
-
-  const headers = [
-    "Date",
-    ...(showDistributor ? ["Distributor"] : []),
-    "Large",
-    "Small",
-    "Stock value",
-    "Returned bottle value",
-  ];
+export default function BottleMovementsTable({ movements }: { movements: BottleMovementDto[] }) {
+  const dash = <span style={{ fontFamily: FONT_MONO, color: C.ink400 }}>{EMPTY_VALUE}</span>;
+  const pad = "px-3 first:pl-5 last:pr-5 xl:px-5";
 
   return (
     <>
       {/* mobile / tablet: one card per movement */}
-      <div className={`${hide} space-y-2.5`}>
-        {movements.length === 0 && (
-          <p
-            className="rounded-xl px-4 py-6 text-center text-[13px]"
-            style={{ background: C.card, border: `1px solid ${C.line}`, color: C.ink400 }}
-          >
-            {emptyMessage}
-          </p>
-        )}
+      <div className="lg:hidden space-y-2.5">
         {movements.map((m) => (
           <div
-            key={m.id}
+            key={rowKey(m)}
             className="rounded-xl p-3"
             style={{ background: C.card, border: `1px solid ${C.line}`, fontFamily: FONT_BODY }}
           >
             <div className="flex items-start justify-between gap-3">
-              <span className="text-[13px] font-semibold" style={{ color: TONE[m.kind].fg }}>
-                {shortDate(m.date)}
+              <span className="text-[13px] font-semibold" style={{ color: TONE[m.type].fg }}>
+                {dateText(m.date)}
               </span>
-              {kindLabel(m)}
+              <KindLabel type={m.type} />
             </div>
-
-            {showDistributor && (
-              <p className="text-[13px] mt-0.5 leading-tight">{nameCell(m)}</p>
-            )}
+            <div className="text-[13px] mt-0.5 leading-tight">
+              <NameCell movement={m} />
+            </div>
 
             <div
               className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 pt-2"
               style={{ borderTop: `1px solid ${C.line}` }}
             >
-              <div>
-                <p className="text-[10px] uppercase tracking-wide" style={{ color: C.ink400 }}>
-                  Large
-                </p>
-                <div className="mt-0.5">
-                  <SaleSizeCell record={m} size="LARGE" noun={noun(m)} dense />
+              {(["Large", "Small"] as const).map((size) => (
+                <div key={size}>
+                  <p className="text-[10px] uppercase tracking-wide" style={{ color: C.ink400 }}>
+                    {size}
+                  </p>
+                  <div className="mt-0.5">
+                    <BottlesCell movement={m} size={size} />
+                  </div>
                 </div>
-              </div>
-              <div>
-                <p className="text-[10px] uppercase tracking-wide" style={{ color: C.ink400 }}>
-                  Small
-                </p>
-                <div className="mt-0.5">
-                  <SaleSizeCell record={m} size="SMALL" noun={noun(m)} dense />
-                </div>
-              </div>
+              ))}
             </div>
 
             <div
-              className="mt-2 flex items-center justify-between gap-2 pt-2"
+              className="mt-2 flex items-start justify-between gap-2 pt-2"
               style={{ borderTop: `1px solid ${C.line}` }}
             >
-              <span className="text-[10px] uppercase tracking-wide" style={{ color: C.ink400 }}>
-                {m.kind === "ISSUE" ? "Stock value" : "Returned bottle value"}
-              </span>
               <span
-                className="text-[13px] font-semibold"
-                style={{ fontFamily: FONT_MONO, color: TONE[m.kind].fg }}
+                className="text-[10px] uppercase tracking-wide mt-0.5"
+                style={{ color: C.ink400 }}
               >
-                {money(m.amount)}
+                {m.type === "Issued" ? "Stock value" : "Returned bottle value"}
               </span>
+              <div className="text-[13px] text-right">
+                <ValueCell movement={m} />
+              </div>
             </div>
           </div>
         ))}
-
-        {footer && movements.length > 0 && (
-          <div
-            className="rounded-xl p-3 flex items-center justify-between gap-2"
-            style={{ background: C.card, border: `1px solid ${C.line}`, fontFamily: FONT_BODY }}
-          >
-            <span className="text-[10px] uppercase tracking-wide" style={{ color: C.ink400 }}>
-              {footer.label}
-            </span>
-            <span
-              className="text-[13px] font-semibold"
-              style={{ fontFamily: FONT_MONO, color: C.ink900 }}
-            >
-              {footer.value}
-            </span>
-          </div>
-        )}
       </div>
 
       {/* desktop: full table */}
       <div
-        className={`${show} rounded-2xl`}
+        className="hidden lg:block rounded-2xl"
         style={{ background: C.card, border: `1px solid ${C.line}` }}
       >
         {/* the scroller stays: the breakdown panel is positioned against the
@@ -194,11 +167,11 @@ export default function BottleMovementsTable({
           <table className="w-full text-sm" style={{ fontFamily: FONT_BODY }}>
             <thead>
               <tr style={{ color: C.ink400 }}>
-                {headers.map((h) => (
+                {HEADERS.map((h) => (
                   <th
                     key={h}
                     scope="col"
-                    className="text-left font-medium px-5 py-2.5 text-xs uppercase tracking-wide whitespace-nowrap"
+                    className={`text-left font-medium ${pad} py-2.5 text-xs uppercase tracking-wide xl:whitespace-nowrap`}
                   >
                     {h}
                   </th>
@@ -206,64 +179,35 @@ export default function BottleMovementsTable({
               </tr>
             </thead>
             <tbody>
-              {movements.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={headers.length}
-                    className="px-5 py-8 text-center text-sm"
-                    style={{ color: C.ink400 }}
-                  >
-                    {emptyMessage}
-                  </td>
-                </tr>
-              )}
               {movements.map((m) => (
-                <tr key={m.id} style={{ borderTop: `1px solid ${C.line}` }}>
+                <tr key={rowKey(m)} style={{ borderTop: `1px solid ${C.line}` }}>
                   <td
-                    className="px-5 py-3 whitespace-nowrap align-top font-medium"
-                    style={{ color: TONE[m.kind].fg }}
+                    className={`${pad} py-3 whitespace-nowrap align-top font-medium`}
+                    style={{ color: TONE[m.type].fg }}
                   >
-                    {shortDate(m.date)}
-                    <span className="block mt-1">{kindLabel(m)}</span>
+                    {dateText(m.date)}
+                    <span className="block mt-1">
+                      <KindLabel type={m.type} />
+                    </span>
                   </td>
-                  {showDistributor && (
-                    <td className="px-5 py-3 align-top">{nameCell(m)}</td>
-                  )}
-                  <td className="px-5 py-3 align-top">
-                    <SaleSizeCell record={m} size="LARGE" noun={noun(m)} />
+                  <td className={`${pad} py-3 align-top`}>
+                    <NameCell movement={m} />
                   </td>
-                  <td className="px-5 py-3 align-top">
-                    <SaleSizeCell record={m} size="SMALL" noun={noun(m)} />
+                  <td className={`${pad} py-3 align-top`}>
+                    <BottlesCell movement={m} size="Large" />
                   </td>
-                  <td className="px-5 py-3 whitespace-nowrap align-top">
-                    {valueCell(m, "ISSUE")}
+                  <td className={`${pad} py-3 align-top`}>
+                    <BottlesCell movement={m} size="Small" />
                   </td>
-                  <td className="px-5 py-3 whitespace-nowrap align-top">
-                    {valueCell(m, "RETURN")}
+                  <td className={`${pad} py-3 align-top`}>
+                    {m.type === "Issued" ? <ValueCell movement={m} /> : dash}
+                  </td>
+                  <td className={`${pad} py-3 align-top`}>
+                    {m.type === "Returned" ? <ValueCell movement={m} /> : dash}
                   </td>
                 </tr>
               ))}
             </tbody>
-            {footer && movements.length > 0 && (
-              <tfoot>
-                <tr style={{ borderTop: `1px solid ${C.line}` }}>
-                  <td
-                    colSpan={headers.length - 2}
-                    className="px-5 py-3 text-xs font-semibold uppercase tracking-wide"
-                    style={{ color: C.ink600 }}
-                  >
-                    {footer.label}
-                  </td>
-                  <td
-                    colSpan={2}
-                    className="px-5 py-3 font-semibold whitespace-nowrap"
-                    style={{ fontFamily: FONT_MONO, color: C.ink900 }}
-                  >
-                    {footer.value}
-                  </td>
-                </tr>
-              </tfoot>
-            )}
           </table>
         </div>
       </div>

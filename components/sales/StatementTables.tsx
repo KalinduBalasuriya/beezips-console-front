@@ -9,11 +9,11 @@ import type {
   StatementLineDto,
 } from "../../lib/api/types";
 import { bottleSizeLabel, paymentMethodLabel, sizeCounts } from "../../lib/distributor";
-import { money, qty as fmtQty, shortDate, EMPTY_VALUE } from "../../lib/format";
+import { money, qty as fmtQty, shortDate, unitMoney, EMPTY_VALUE } from "../../lib/format";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import AccountBadge from "../distributors/AccountBadge";
-import HoverBreakdown from "../ui/HoverBreakdown";
 import FlavorQuantity from "./FlavorQuantity";
+import PricedBottles, { MutedPair } from "./PricedBottles";
 
 interface Column {
   header: string;
@@ -53,17 +53,6 @@ const muted = (text: string) => (
     {text}
   </span>
 );
-
-/** A muted line of two parts, which in a narrow column breaks only between them. */
-const mutedPair = (first: string, second: string, className = "mt-0.5") => (
-  <span className={`block text-[11px] ${className}`} style={{ color: C.ink400 }}>
-    <span className="whitespace-nowrap">{first} ·</span>{" "}
-    <span className="whitespace-nowrap">{second}</span>
-  </span>
-);
-
-/** A unit price keeps its cents, so quantity × price visibly equals the amount. */
-const unitMoney = (n: number) => `${n.toLocaleString("en-LK", { maximumFractionDigits: 2 })}Rs`;
 
 /** One line behind an entry, e.g. "Soursop · Small   10 × 120Rs = 1,200Rs". */
 function LineItem({ line }: { line: StatementLineDto }) {
@@ -515,16 +504,10 @@ const PAYMENT_COLUMNS: Column[] = [
 const signed = (sign: "+" | "−", amount: number, color?: string) =>
   amount === 0 ? dash : figure(`${sign} ${money(amount)}`, color);
 
-/**
- * Bottles moved at one size, over their unit price, opening to the flavors
- * behind the figure on hover or tap. Reads like SaleSizeCell, but also keeps
- * unsold and expired bottles apart.
- */
-function PricedBottles({ entry, size }: { entry: StatementEntryDto; size: "Large" | "Small" }) {
+/** The bottles of one size on an entry, worked out from its lines. */
+function EntryBottles({ entry, size }: { entry: StatementEntryDto; size: "Large" | "Small" }) {
   const { issued, unsold, expired } = bottlesOf(entry, size);
   const issue = entry.type === "Issue";
-  const count = issue ? issued : unsold + expired;
-  if (count === 0) return dash;
 
   const lines = entry.lines.filter(
     (l) =>
@@ -534,56 +517,28 @@ function PricedBottles({ entry, size }: { entry: StatementEntryDto; size: "Large
   const prices = [...new Set(lines.map((l) => l.unitPrice).filter((price) => price != null))];
 
   /* summed, so a flavor on several lines is still one row */
-  const byFlavor = new Map<string, { total: number; unsold: number; expired: number }>();
+  const byFlavor = new Map<string, { quantity: number; unsold: number; expired: number }>();
   for (const l of lines) {
     const flavor = l.flavorName ?? "Unknown flavor";
-    const sum = byFlavor.get(flavor) ?? { total: 0, unsold: 0, expired: 0 };
+    const sum = byFlavor.get(flavor) ?? { quantity: 0, unsold: 0, expired: 0 };
     const quantity = l.quantity ?? 0;
-    sum.total += quantity;
+    sum.quantity += quantity;
     if (l.kind === "Unsold") sum.unsold += quantity;
     if (l.kind === "Expired") sum.expired += quantity;
     byFlavor.set(flavor, sum);
   }
 
-  const noun = issue ? "bottles issued" : "bottles returned";
-
   return (
-    <>
-      {/* a click here is for the breakdown, not for opening the table row */}
-      <div className="inline-block" onClick={(event) => event.stopPropagation()}>
-        <HoverBreakdown
-          trigger={
-            <span className="block whitespace-nowrap" style={{ fontFamily: FONT_MONO }}>
-              <span className="block" style={{ color: C.ink900 }}>
-                {fmtQty(count)}
-              </span>
-              {prices.length > 0 && (
-                <span className="block text-[11px]" style={{ color: C.ink400 }}>
-                  @ {prices.length === 1 ? unitMoney(prices[0]) : "mixed"}
-                </span>
-              )}
-            </span>
-          }
-          title={`${size} ${noun} by flavor`}
-          rows={[...byFlavor].map(([label, f]) => ({
-            label,
-            value: fmtQty(f.total),
-            note:
-              f.unsold > 0 && f.expired > 0
-                ? `${fmtQty(f.unsold)} unsold · ${fmtQty(f.expired)} expired`
-                : undefined,
-          }))}
-          total={fmtQty(count)}
-          ariaLabel={`${fmtQty(count)} ${size.toLowerCase()} ${noun}. Show breakdown by flavor`}
-          triggerClassName="text-[13px] min-h-11 min-w-11 xl:text-sm xl:min-h-0 xl:min-w-0"
-        />
-      </div>
-      {/* clear of the underline above it */}
-      {!issue &&
-        unsold > 0 &&
-        expired > 0 &&
-        mutedPair(`${fmtQty(unsold)} unsold`, `${fmtQty(expired)} expired`, "mt-1.5")}
-    </>
+    <PricedBottles
+      size={size}
+      direction={issue ? "issued" : "returned"}
+      quantity={issue ? issued : unsold + expired}
+      unitPrice={prices.length > 1 ? "mixed" : (prices[0] ?? null)}
+      unsold={issue ? 0 : unsold}
+      expired={issue ? 0 : expired}
+      byFlavor={[...byFlavor].map(([flavorName, f]) => ({ flavorName, ...f }))}
+      tableFrom="xl"
+    />
   );
 }
 
@@ -592,7 +547,7 @@ const bottleColumn = (
   { issued, returned }: { issued: number; returned: number },
 ): Column => ({
   header: size,
-  cell: (e) => <PricedBottles entry={e} size={size} />,
+  cell: (e) => <EntryBottles entry={e} size={size} />,
   isEmpty: (e) => {
     const b = bottlesOf(e, size);
     return b.issued + b.unsold + b.expired === 0;
@@ -646,9 +601,12 @@ const statementColumns = (t: DistributorStatementDto["totals"]): Column[] => [
     cell: (e) => (
       <>
         {signed("−", returnedValue(e), C.danger)}
-        {e.unsoldReturned > 0 &&
-          e.expiredReturned > 0 &&
-          mutedPair(`Unsold ${money(e.unsoldReturned)}`, `Expired ${money(e.expiredReturned)}`)}
+        {e.unsoldReturned > 0 && e.expiredReturned > 0 && (
+          <MutedPair
+            first={`Unsold ${money(e.unsoldReturned)}`}
+            second={`Expired ${money(e.expiredReturned)}`}
+          />
+        )}
       </>
     ),
     isEmpty: (e) => returnedValue(e) === 0,

@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, Truck } from "lucide-react";
+import Link from "next/link";
+import { Receipt, Search, Truck } from "lucide-react";
 import { useGetSalesDistributionQuery } from "../../store/api/salesDistributionApi";
 import { getApiLoadErrorMessage } from "../../lib/api/errors";
 import type { BottleSummaryDto } from "../../lib/api/types";
 import { monthToDateInColombo } from "../../lib/period";
 import { money, qty as fmtQty, EMPTY_VALUE } from "../../lib/format";
+import { bottleMovementsRoute } from "../../lib/routes";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import PageHeader from "../ui/PageHeader";
 import Pagination from "../ui/Pagination";
@@ -101,19 +103,29 @@ export default function SalesListPage() {
           `${sales.distributorCount} ${sales.distributorCount === 1 ? "distributor" : "distributors"} in this window`
         }
         action={
-          <div
-            className="flex items-center gap-2 rounded-full px-3.5 py-1.5 min-h-11 w-full sm:w-auto shrink-0"
-            style={{ background: C.card, border: `1px solid ${C.line}` }}
-          >
-            <Search size={15} color={C.ink400} className="shrink-0" aria-hidden />
-            <input
-              placeholder="Search distributors..."
-              aria-label="Search by distributor"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-              className="text-base sm:text-sm outline-none bg-transparent w-full sm:w-47.5 min-w-0"
-              style={{ fontFamily: FONT_BODY, color: C.ink900 }}
-            />
+          <div className="flex items-center gap-2 w-full sm:w-auto sm:gap-3 shrink-0">
+            <div
+              className="flex items-center gap-2 rounded-full px-3.5 py-1.5 min-h-11 flex-1 min-w-0 sm:flex-none"
+              style={{ background: C.card, border: `1px solid ${C.line}` }}
+            >
+              <Search size={15} color={C.ink400} className="shrink-0" aria-hidden />
+              <input
+                placeholder="Search distributors..."
+                aria-label="Search by distributor"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+                className="text-base sm:text-sm outline-none bg-transparent w-full sm:w-47.5 min-w-0"
+                style={{ fontFamily: FONT_BODY, color: C.ink900 }}
+              />
+            </div>
+            {/* the issues and returns behind these figures, for the same dates */}
+            <Link
+              href={bottleMovementsRoute(typing ? {} : { from: range.start, to: range.end })}
+              className="flex items-center justify-center gap-2 rounded-lg px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 text-[13px] sm:text-sm font-semibold shrink-0 transition-transform active:scale-[0.98]"
+              style={{ fontFamily: FONT_BODY, color: C.ink900, background: C.brand }}
+            >
+              <Receipt size={15} aria-hidden /> View sales
+            </Link>
           </div>
         }
       />

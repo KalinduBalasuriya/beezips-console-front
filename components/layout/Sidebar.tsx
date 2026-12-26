@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Settings, Droplets, X, ChevronDown } from "lucide-react";
-import { NAV } from "../../data/mockData";
+import { Settings, X, ChevronDown } from "lucide-react";
+import { NAV } from "../../lib/navigation";
 import { isRouteActive } from "../../lib/routes";
-import { C, FONT_HEAD, FONT_BODY, hexClip } from "../../lib/theme";
+import { C, FONT_HEAD, FONT_BODY } from "../../lib/theme";
 import type { NavItem } from "../../lib/types";
 
 interface SidebarProps {
@@ -19,6 +20,14 @@ interface SidebarProps {
 function isActive(item: NavItem, pathname: string): boolean {
   if (item.href && isRouteActive(pathname, item.href)) return true;
   return (item.children ?? []).some((child) => child.href && isRouteActive(pathname, child.href));
+}
+
+/** The one child to highlight. Sales overview's route is also the start of
+ *  Bottle movements' route, so the longest match wins. */
+function activeChild(item: NavItem, pathname: string): NavItem | undefined {
+  return (item.children ?? [])
+    .filter((child) => child.href && isRouteActive(pathname, child.href))
+    .sort((a, b) => (b.href ?? "").length - (a.href ?? "").length)[0];
 }
 
 export default function Sidebar({ open, onClose }: SidebarProps) {
@@ -83,12 +92,9 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
         style={{ background: C.ink900, minHeight: "100vh" }}
       >
         <div className="flex items-center gap-3 px-5 pt-6 pb-5 sm:px-6 sm:pt-7 sm:pb-6">
-          <div
-            style={{ ...hexClip, background: C.brand, width: 38, height: 38 }}
-            className="flex items-center justify-center shrink-0"
-          >
-            <Droplets size={18} color={C.ink900} strokeWidth={2.4} />
-          </div>
+          {/* decorative: the name is written next to it. Already small, so
+              there is nothing for the image optimizer to do. */}
+          <Image src="/logo.png" alt="" width={42} height={42} unoptimized className="shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="text-base font-bold leading-none" style={{ fontFamily: FONT_HEAD, color: "#fff" }}>
               Beezips
@@ -112,6 +118,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
 
             if (item.children) {
               const isOpen = isExpanded(item);
+              const current = activeChild(item, pathname);
               return (
                 <div key={item.label}>
                   <button
@@ -139,7 +146,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
                   {isOpen && (
                     <div className="mt-1 space-y-1 pl-4">
                       {item.children.map((child) => {
-                        const childActive = !!child.href && isRouteActive(pathname, child.href);
+                        const childActive = child === current;
                         return (
                           <Link
                             key={child.label}

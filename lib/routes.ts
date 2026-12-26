@@ -9,6 +9,7 @@ export const ROUTES = {
   purchasing: "/purchasing",
   production: "/production",
   sales: "/sales-and-distribution",
+  salesMovements: "/sales-and-distribution/movements",
   inventory: "/inventory",
   distributors: "/distributors",
   financeSpendings: "/finance/spendings",
@@ -35,6 +36,29 @@ export function distributorIdRoute(id: number): string {
  *  rather than directly from a distributor's name. */
 export function distributorSalesRoute(id: number): string {
   return `${distributorIdRoute(id)}/sales`;
+}
+
+/** What the Bottle movements page can be opened on; anything left out is not
+ *  filtered. */
+export interface BottleMovementFilters {
+  /** ISO dates, yyyy-mm-dd */
+  from?: string;
+  to?: string;
+  type?: "Issued" | "Returned";
+  distributorId?: number;
+  page?: number;
+}
+
+/** The Bottle movements page on the given filters, e.g. one distributor's
+ *  returns. Page 1 is the default, so it stays out of the URL. */
+export function bottleMovementsRoute({ page, ...filters }: BottleMovementFilters = {}): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(filters)) {
+    if (value) params.set(name, String(value));
+  }
+  if (page && page > 1) params.set("page", String(page));
+  const query = params.toString();
+  return query ? `${ROUTES.salesMovements}?${query}` : ROUTES.salesMovements;
 }
 
 /** The lists the Spendings page switches between. */

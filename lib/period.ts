@@ -1,3 +1,4 @@
+import { shortDate } from "./format";
 import type { DateRange } from "./types";
 
 /**
@@ -22,6 +23,12 @@ export function toISODate(d: Date): string {
 export function todayInColombo(): string {
   /* en-CA formats a date as yyyy-mm-dd */
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date());
+}
+
+/** e.g. "24 Dec", or "24 Dec 2025" outside the current year. */
+export function dateText(iso: string): string {
+  const year = iso.slice(0, 4);
+  return year === todayInColombo().slice(0, 4) ? shortDate(iso) : `${shortDate(iso)} ${year}`;
 }
 
 /** The 1st of this month through today, by the calendar in Sri Lanka. */

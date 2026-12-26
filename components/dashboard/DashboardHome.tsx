@@ -26,7 +26,7 @@ export default function DashboardHome() {
           {/* the bottle ledger gets the full content width at every
               breakpoint, with the stock snapshot stacked underneath it */}
           <div className="space-y-5">
-            <RecentMovementsCard state={state} />
+            <RecentMovementsCard />
             <StockSnapshotCard state={state} />
           </div>
         </>

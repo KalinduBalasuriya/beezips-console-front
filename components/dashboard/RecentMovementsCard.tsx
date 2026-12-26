@@ -1,25 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { recentMovements } from "../../lib/selectors";
+import { useGetBottleMovementsQuery } from "../../store/api/bottleMovementsApi";
+import { getApiLoadErrorMessage } from "../../lib/api/errors";
 import { ROUTES } from "../../lib/routes";
 import { C, FONT_HEAD, FONT_BODY } from "../../lib/theme";
-import { Skeleton } from "../ui/States";
+import { EmptyState, ErrorState, Skeleton } from "../ui/States";
 import BottleMovementsTable from "../sales/BottleMovementsTable";
-import type { LoadState } from "../../lib/types";
 
 /** how many movements the dashboard shows */
-const RECENT_LIMIT = 6;
+const RECENT_LIMIT = 5;
 
 /**
  * The latest bottles to move, in either direction, across every distributor.
  *
- * The same ledger a distributor's own page carries, unfiltered: six records
- * might be four issues and two returns rather than six sales, because stock
- * going out and unsold bottles coming back are movements of the same kind.
+ * Five records might be three issues and two returns rather than five sales,
+ * because stock going out and unsold bottles coming back are movements of the
+ * same kind.
  */
-export default function RecentMovementsCard({ state }: { state: LoadState }) {
-  const rows = recentMovements(RECENT_LIMIT);
+export default function RecentMovementsCard() {
+  const { data, isFetching, isError, error, refetch } = useGetBottleMovementsQuery({
+    page: 1,
+    pageSize: RECENT_LIMIT,
+  });
+  const movements = isError ? undefined : data?.items;
 
   return (
     <section aria-labelledby="recent-movements-heading">
@@ -32,8 +36,8 @@ export default function RecentMovementsCard({ state }: { state: LoadState }) {
           Recent bottle movements
         </h3>
         <Link
-          href={ROUTES.sales}
-          aria-label="View sales and distribution"
+          href={ROUTES.salesMovements}
+          aria-label="View all bottle movements"
           className="text-[11px] font-semibold shrink-0 -mr-2 -my-2 px-2 py-2 sm:text-xs sm:-my-1"
           style={{ color: C.brandInk, fontFamily: FONT_BODY }}
         >
@@ -41,19 +45,23 @@ export default function RecentMovementsCard({ state }: { state: LoadState }) {
         </Link>
       </div>
 
-      {state === "loading" ? (
-        <div className="space-y-2.5" aria-busy="true">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-20 rounded-xl" />
+      {movements ? (
+        movements.length === 0 ? (
+          <EmptyState message="No bottle movements yet." />
+        ) : (
+          <BottleMovementsTable movements={movements} />
+        )
+      ) : isError && !isFetching ? (
+        <ErrorState
+          message={getApiLoadErrorMessage(error, "Bottle movements could not be loaded.")}
+          onRetry={() => refetch()}
+        />
+      ) : (
+        <div className="space-y-2.5" aria-busy="true" aria-label="Loading bottle movements">
+          {Array.from({ length: RECENT_LIMIT }).map((_, i) => (
+            <Skeleton key={i} className="h-16 rounded-xl" />
           ))}
         </div>
-      ) : (
-        <BottleMovementsTable
-          movements={rows}
-          showDistributor
-          cardBreakpoint="lg"
-          emptyMessage="No stock has been issued or returned yet."
-        />
       )}
     </section>
   );

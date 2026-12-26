@@ -3,6 +3,11 @@ export function money(n: number | string | null | undefined): string {
   return v.toLocaleString("en-LK", { maximumFractionDigits: 0 }) + "Rs";
 }
 
+/** A unit price keeps its cents, so quantity × price visibly equals the amount. */
+export function unitMoney(n: number): string {
+  return `${n.toLocaleString("en-LK", { maximumFractionDigits: 2 })}Rs`;
+}
+
 /** Plain integer with thousands separators, e.g. `1,900`. */
 export function qty(n: number | string | null | undefined): string {
   const v = Number(n) || 0;

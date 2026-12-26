@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { StickyNote, Undo2 } from "lucide-react";
+import { Undo2 } from "lucide-react";
 import { useGetAllDistributorsQuery } from "../../store/api/distributorsApi";
 import { useGetReturnedBottlesQuery } from "../../store/api/returnedBottlesApi";
 import { getApiLoadErrorMessage } from "../../lib/api/errors";
@@ -13,13 +13,13 @@ import type {
   ReturnedBottlesReportDto,
 } from "../../lib/api/types";
 import { bottleSizeLabel, returnConditionLabel } from "../../lib/distributor";
-import { money, qty as fmtQty, shortDate } from "../../lib/format";
-import { monthToDateInColombo, todayInColombo } from "../../lib/period";
+import { money, qty as fmtQty } from "../../lib/format";
+import { dateText, monthToDateInColombo } from "../../lib/period";
 import { ROUTES, distributorIdRoute } from "../../lib/routes";
 import { C, FONT_BODY, FONT_HEAD, FONT_MONO } from "../../lib/theme";
 import type { DateRange } from "../../lib/types";
 import DateRangeFilter from "../ui/DateRangeFilter";
-import HoverBreakdown from "../ui/HoverBreakdown";
+import NotesIcon from "../ui/NotesIcon";
 import PageHeader from "../ui/PageHeader";
 import Pagination from "../ui/Pagination";
 import SegmentedToggle from "../ui/SegmentedToggle";
@@ -46,12 +46,6 @@ const VALUE_NOTE: Record<ConditionFilter, string | undefined> = {
 const card = { background: C.card, border: `1px solid ${C.line}` };
 const mono = { fontFamily: FONT_MONO, color: C.ink900 };
 
-/** e.g. "24 Dec", or "24 Dec 2025" outside the current year */
-function dateText(iso: string): string {
-  const year = iso.slice(0, 4);
-  return year === todayInColombo().slice(0, 4) ? shortDate(iso) : `${shortDate(iso)} ${year}`;
-}
-
 function SectionHeading({ id, children }: { id: string; children: ReactNode }) {
   return (
     <h2
@@ -77,28 +71,6 @@ function ConditionBadge({ condition }: { condition: string }) {
     >
       {label}
     </span>
-  );
-}
-
-/** The income's notes, behind a small icon. */
-function NotesIcon({ row }: { row: ReturnedBottleRowDto }) {
-  if (!row.notes?.trim()) return null;
-  return (
-    <HoverBreakdown
-      trigger={<StickyNote size={14} color={C.ink600} aria-hidden />}
-      title="Notes"
-      content={
-        <p
-          className="text-xs max-w-64 whitespace-pre-wrap break-words"
-          style={{ fontFamily: FONT_BODY, color: C.ink700 }}
-        >
-          {row.notes.trim()}
-        </p>
-      }
-      ariaLabel={`Show notes for ${row.distributorName}, ${dateText(row.date)}`}
-      /* 44px to tap on a phone, without making the line any taller */
-      triggerClassName="border-b-0! flex items-center justify-center w-11 h-11 -my-3.5! md:w-6 md:h-6 md:-my-1! md:p-0!"
-    />
   );
 }
 
@@ -267,7 +239,7 @@ function ReturnsTable({ report, rows }: { report: ReturnedBottlesReportDto; rows
             <div className="flex items-start justify-between gap-2">
               <span className="flex items-center min-w-0">
                 {name(r, "text-[13px] font-semibold leading-tight py-1.5 -my-1.5 min-w-0 break-words")}
-                <NotesIcon row={r} />
+                <NotesIcon notes={r.notes} subject={`${r.distributorName}, ${dateText(r.date)}`} />
               </span>
               <ConditionBadge condition={r.condition} />
             </div>
@@ -320,7 +292,7 @@ function ReturnsTable({ report, rows }: { report: ReturnedBottlesReportDto; rows
                 <td className={`${pad} py-3`}>
                   <span className="flex items-center gap-1">
                     {name(r, "font-medium hover:underline")}
-                    <NotesIcon row={r} />
+                    <NotesIcon notes={r.notes} subject={`${r.distributorName}, ${dateText(r.date)}`} />
                   </span>
                 </td>
                 <td className={`${pad} py-3`} style={{ color: C.ink900 }}>
