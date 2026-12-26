@@ -27,7 +27,7 @@ export default function DashboardHome() {
               breakpoint, with the stock snapshot stacked underneath it */}
           <div className="space-y-5">
             <RecentMovementsCard />
-            <StockSnapshotCard state={state} />
+            <StockSnapshotCard />
           </div>
         </>
       )}

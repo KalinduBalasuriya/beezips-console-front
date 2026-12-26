@@ -6,10 +6,10 @@ import type {
 
 export const pulpExtractionsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    /* no tags to invalidate yet: nothing lists extractions or fruit stock.
-       When such a query exists, give it a tag and invalidate it here. */
+    /* turns fruit stock into pulp stock */
     createPulpExtraction: build.mutation<PulpExtractionResultDto, CreatePulpExtractionRequest>({
       query: (body) => ({ url: "/pulp-extractions", method: "POST", body }),
+      invalidatesTags: ["Inventory"],
     }),
   }),
 });

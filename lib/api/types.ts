@@ -892,6 +892,69 @@ export interface BottleMovementsDto {
   items: BottleMovementDto[];
 }
 
+/** The categories a raw material can be moved between. */
+export type RawMaterialCategory = "Packaging" | "Ingredients" | "Fruits" | "Utilities";
+
+/** One stock line of GET /inventory. */
+export interface InventoryItemDto {
+  /** unique, e.g. "rm-5" or "fg-2-Small" */
+  key: string;
+  itemType: "RawMaterial" | "FinishedGoods";
+  /** null for finished goods */
+  rawMaterialId: number | null;
+  /** null for raw materials, as is bottleSize */
+  flavorId: number | null;
+  bottleSize: ApiBottleSize | null;
+  /** includes the bottle size, e.g. "Soursop juice (Small)" */
+  name: string;
+  category: RawMaterialCategory | "Finished goods";
+  currentStock: number;
+  unit: string;
+  reorderLevel: number | null;
+  /** production cost for finished goods */
+  lastUnitPrice: number | null;
+  /** ISO yyyy-mm-dd */
+  updated: string | null;
+  status: "In stock" | "Low stock" | "Out of stock";
+  stockValue: number;
+  averageUnitCost: number | null;
+}
+
+/** Response of GET /inventory. */
+export interface InventoryDto {
+  itemCount: number;
+  /** low stock + out of stock */
+  belowReorderCount: number;
+  outOfStockCount: number;
+  /** sorted by category, then name */
+  items: InventoryItemDto[];
+}
+
+/** Bottles one distributor is holding: issued less returned. */
+export interface DistributorHoldingDto {
+  distributorId: number;
+  name: string;
+  small: number;
+  large: number;
+  total: number;
+  byFlavor: {
+    flavorId: number;
+    flavorName: string;
+    small: number;
+    large: number;
+    total: number;
+  }[];
+}
+
+/** Response of GET /inventory/with-distributors. */
+export interface DistributorHoldingsDto {
+  smallTotal: number;
+  largeTotal: number;
+  total: number;
+  /** sorted by total, highest first */
+  distributors: DistributorHoldingDto[];
+}
+
 /** RFC 7807 problem details, as returned by the API's exception handler.
  *  `errors` is a list of messages for a validation failure (400). */
 export interface ProblemDetails {

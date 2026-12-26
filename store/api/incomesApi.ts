@@ -21,6 +21,7 @@ export const incomesApi = baseApi.injectEndpoints({
         "ProfitAndLoss",
         "SalesDistribution",
         "Income",
+        "Inventory",
       ],
     }),
   }),

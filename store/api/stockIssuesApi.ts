@@ -6,15 +6,15 @@ import type {
 
 export const stockIssuesApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    /* refreshes the distributor's account (balance, last unit prices).
-       Finished stock is still read from local data; when a query serves it,
-       tag it too. */
+    /* refreshes the distributor's account (balance, last unit prices)
+       and the finished stock it was issued from */
     createStockIssue: build.mutation<StockIssueResultDto, CreateStockIssueRequest>({
       query: (body) => ({ url: "/stock-issues", method: "POST", body }),
       invalidatesTags: (_result, _error, { distributorId }) => [
         { type: "DistributorAccount", id: distributorId },
         "ProfitAndLoss",
         "SalesDistribution",
+        "Inventory",
       ],
     }),
   }),

@@ -1,31 +1,25 @@
 import { C, FONT_BODY } from "../../lib/theme";
-import type { InventoryCategory } from "../../lib/types";
 
-type Value = InventoryCategory | "All";
-
-interface CategoryFilterProps {
-  categories: readonly InventoryCategory[];
-  value: Value;
-  onChange: (value: Value) => void;
+interface CategoryFilterProps<T extends string> {
+  options: readonly { value: T; label: string; count?: number }[];
+  value: T;
+  onChange: (value: T) => void;
   className?: string;
   /** accessible name for the group, e.g. "Filter inventory by category" */
   label: string;
 }
 
 /**
- * Inventory category chips — All plus every configured category, including
- * Finished Goods (spec §22). Shared by the dashboard snapshot and the full
- * Inventory page so both offer the same filters with the same treatment.
+ * Inventory filter chips. Shared by the dashboard snapshot and the full
+ * Inventory page so both offer the same categories with the same treatment.
  */
-export default function CategoryFilter({
-  categories,
+export default function CategoryFilter<T extends string>({
+  options,
   value,
   onChange,
   className = "",
   label,
-}: CategoryFilterProps) {
-  const options: Value[] = ["All", ...categories];
-
+}: CategoryFilterProps<T>) {
   return (
     /* scrolls sideways on a phone rather than wrapping into cramped rows */
     <div
@@ -34,11 +28,11 @@ export default function CategoryFilter({
       className={`flex items-center gap-1.5 overflow-x-auto scroll-touch -mx-3 px-3 pb-1 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap sm:overflow-visible ${className}`}
     >
       {options.map((option) => {
-        const active = value === option;
+        const active = value === option.value;
         return (
           <button
-            key={option}
-            onClick={() => onChange(option)}
+            key={option.value}
+            onClick={() => onChange(option.value)}
             aria-pressed={active}
             className="rounded-full px-3 py-1.5 min-h-8 text-[11px] font-semibold shrink-0 whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 sm:text-xs"
             style={{
@@ -48,7 +42,8 @@ export default function CategoryFilter({
               border: `1px solid ${active ? C.brand : C.line}`,
             }}
           >
-            {option}
+            {option.label}
+            {option.count !== undefined && ` (${option.count})`}
           </button>
         );
       })}

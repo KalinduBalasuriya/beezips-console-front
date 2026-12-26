@@ -1,39 +1,78 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Boxes, Plus, Search, PackageSearch } from "lucide-react";
-import { INVENTORY_CATEGORIES } from "../../data/mockData";
-import { inventoryByCategory, inventoryKey, inventoryLabel, isLowStock } from "../../lib/selectors";
-import { money, qty as fmtQty, shortDate } from "../../lib/format";
-import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
+import { useState } from "react";
+import { Boxes, Plus, Search } from "lucide-react";
+import { getApiLoadErrorMessage } from "../../lib/api/errors";
+import { filterInventory, INVENTORY_FILTERS, type InventoryFilter } from "../../lib/inventory";
+import { C, FONT_BODY } from "../../lib/theme";
+import { useGetInventoryQuery } from "../../store/api/inventoryApi";
 import PageHeader from "../ui/PageHeader";
 import CategoryFilter from "./CategoryFilter";
+import DistributorHoldings from "./DistributorHoldings";
+import InventoryTable from "./InventoryTable";
 import { useModals } from "../layout/AppShell";
-import { EmptyState } from "../ui/States";
-import type { InventoryCategory } from "../../lib/types";
+import { EmptyState, ErrorState, Skeleton } from "../ui/States";
 
-/** The full Inventory register — raw materials and finished goods. */
+type Tab = InventoryFilter | "With distributors";
+
+/** The full Inventory register — raw materials and finished goods,
+ *  plus the bottles distributors are holding. */
 export default function InventoryPage() {
   const { open } = useModals();
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<InventoryCategory | "All">("All");
+  const [tab, setTab] = useState<Tab>("All");
+  /* kept apart: one searches item names, the other distributor names */
+  const [itemQuery, setItemQuery] = useState("");
+  const [distributorQuery, setDistributorQuery] = useState("");
+  const { data, isError, error, isFetching, refetch } = useGetInventoryQuery();
+  const inventory = isError ? undefined : data;
 
-  const rows = useMemo(
-    () =>
-      inventoryByCategory(category).filter((m) =>
-        m.name.toLowerCase().includes(query.toLowerCase()),
-      ),
-    [category, query],
-  );
+  const onDistributors = tab === "With distributors";
+  const query = onDistributors ? distributorQuery : itemQuery;
+  const setQuery = onDistributors ? setDistributorQuery : setItemQuery;
 
-  const lowCount = rows.filter(isLowStock).length;
+  const tabs: { value: Tab; label: string; count?: number }[] = [
+    ...INVENTORY_FILTERS.map((f) => ({
+      ...f,
+      count: inventory && filterInventory(inventory.items, f.value).length,
+    })),
+    { value: "With distributors", label: "With distributors" },
+  ];
+
+  const items = () => {
+    if (!inventory) {
+      return isError && !isFetching ? (
+        <ErrorState
+          message={getApiLoadErrorMessage(error, "Inventory could not be loaded.")}
+          onRetry={() => refetch()}
+        />
+      ) : (
+        <div className="space-y-2.5" aria-busy="true" aria-label="Loading inventory">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-14 w-full rounded-xl" />
+          ))}
+        </div>
+      );
+    }
+    const inTab = onDistributors ? [] : filterInventory(inventory.items, tab);
+    if (inTab.length === 0) return <EmptyState message="No items in this category." />;
+    const search = itemQuery.trim().toLowerCase();
+    const rows = inTab.filter((i) => i.name.toLowerCase().includes(search));
+    return rows.length === 0 ? (
+      <EmptyState message="No inventory matches your search." />
+    ) : (
+      <InventoryTable items={rows} />
+    );
+  };
 
   return (
     <div className="px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-7">
       <PageHeader
         icon={Boxes}
         title="Inventory"
-        subtitle={`${rows.length} items tracked · ${lowCount} below reorder level`}
+        subtitle={
+          inventory &&
+          `${inventory.itemCount} items tracked · ${inventory.belowReorderCount} below reorder level`
+        }
         action={
           <button
             onClick={() => open("purchase")}
@@ -52,8 +91,8 @@ export default function InventoryPage() {
         >
           <Search size={15} color={C.ink400} className="shrink-0" aria-hidden />
           <input
-            placeholder="Search inventory..."
-            aria-label="Search inventory by name"
+            placeholder={onDistributors ? "Search distributors..." : "Search inventory..."}
+            aria-label={onDistributors ? "Search distributors by name" : "Search inventory by name"}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="text-base sm:text-sm outline-none bg-transparent w-full sm:w-47.5 min-w-0"
@@ -61,152 +100,14 @@ export default function InventoryPage() {
           />
         </div>
         <CategoryFilter
-          categories={INVENTORY_CATEGORIES}
-          value={category}
-          onChange={setCategory}
+          options={tabs}
+          value={tab}
+          onChange={setTab}
           label="Filter inventory by category"
         />
       </div>
 
-      {rows.length === 0 ? (
-        <EmptyState message="No inventory matches your search." />
-      ) : (
-        <>
-          {/* mobile / tablet: one card per item */}
-          <div className="md:hidden space-y-2.5">
-            {rows.map((m) => {
-              const low = isLowStock(m);
-              return (
-                <div
-                  key={inventoryKey(m)}
-                  className="rounded-xl p-3"
-                  style={{ background: C.card, border: `1px solid ${C.line}`, fontFamily: FONT_BODY }}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <PackageSearch size={15} color={C.ink400} className="shrink-0" aria-hidden />
-                      <div className="min-w-0">
-                        <p className="text-[13px] font-semibold truncate" style={{ color: C.ink900 }}>
-                          {inventoryLabel(m)}
-                        </p>
-                        <p className="text-[11px] mt-0.5" style={{ color: C.ink400 }}>
-                          {m.category} · updated {shortDate(m.updated)}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className="rounded-full px-2 py-0.5 text-[11px] font-semibold shrink-0 whitespace-nowrap"
-                      style={{
-                        background: low ? C.dangerBg : C.successBg,
-                        color: low ? C.danger : C.success,
-                      }}
-                    >
-                      {low ? "Low stock" : "In stock"}
-                    </span>
-                  </div>
-
-                  <div className="mt-2 grid grid-cols-3 gap-2 pt-2" style={{ borderTop: `1px solid ${C.line}` }}>
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wide" style={{ color: C.ink400 }}>
-                        In stock
-                      </p>
-                      <p className="text-[13px]" style={{ fontFamily: FONT_MONO, color: low ? C.danger : C.ink900 }}>
-                        {fmtQty(m.qty)} {m.unit}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wide" style={{ color: C.ink400 }}>
-                        Reorder at
-                      </p>
-                      <p className="text-[13px]" style={{ fontFamily: FONT_MONO, color: C.ink600 }}>
-                        {fmtQty(m.reorder)} {m.unit}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wide" style={{ color: C.ink400 }}>
-                        Unit price
-                      </p>
-                      <p className="text-[13px] font-medium" style={{ fontFamily: FONT_MONO, color: C.ink900 }}>
-                        {money(m.price)}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* desktop: full table */}
-          <div className="hidden md:block rounded-2xl" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-            <div className="overflow-x-auto scroll-touch">
-              <table className="w-full text-sm" style={{ fontFamily: FONT_BODY }}>
-                <thead>
-                  <tr style={{ color: C.ink400 }}>
-                    {["Item", "Category", "Current stock", "Reorder level", "Last unit price", "Updated", "Status"].map(
-                      (h) => (
-                        <th
-                          key={h}
-                          scope="col"
-                          className="text-left font-medium px-5 py-2.5 text-xs uppercase tracking-wide whitespace-nowrap"
-                        >
-                          {h}
-                        </th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((m) => {
-                    const low = isLowStock(m);
-                    return (
-                      <tr key={inventoryKey(m)} style={{ borderTop: `1px solid ${C.line}` }}>
-                        <td className="px-5 py-3 font-medium whitespace-nowrap" style={{ color: C.ink900 }}>
-                          <span className="flex items-center gap-2.5">
-                            <PackageSearch size={14} color={C.ink400} className="shrink-0" aria-hidden />
-                            {inventoryLabel(m)}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3" style={{ color: C.ink600 }}>
-                          {m.category}
-                        </td>
-                        <td
-                          className="px-5 py-3 whitespace-nowrap"
-                          style={{ fontFamily: FONT_MONO, color: low ? C.danger : C.ink900 }}
-                        >
-                          {fmtQty(m.qty)} {m.unit}
-                        </td>
-                        <td className="px-5 py-3 whitespace-nowrap" style={{ fontFamily: FONT_MONO, color: C.ink600 }}>
-                          {fmtQty(m.reorder)} {m.unit}
-                        </td>
-                        <td
-                          className="px-5 py-3 font-medium whitespace-nowrap"
-                          style={{ fontFamily: FONT_MONO, color: C.ink900 }}
-                        >
-                          {money(m.price)}
-                        </td>
-                        <td className="px-5 py-3 whitespace-nowrap" style={{ color: C.ink600 }}>
-                          {shortDate(m.updated)}
-                        </td>
-                        <td className="px-5 py-3">
-                          <span
-                            className="rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
-                            style={{
-                              background: low ? C.dangerBg : C.successBg,
-                              color: low ? C.danger : C.success,
-                            }}
-                          >
-                            {low ? "Low stock" : "In stock"}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </>
-      )}
+      {onDistributors ? <DistributorHoldings query={distributorQuery} /> : items()}
     </div>
   );
 }

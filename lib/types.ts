@@ -35,37 +35,11 @@ export interface SaleTotals {
   totalAmt: number;
 }
 
-export type InventoryCategory =
-  | "Packaging"
-  | "Ingredients"
-  | "Fruits"
-  | "Utilities"
-  | "Finished Goods";
-
-/** One stock line. Finished juice products live here too, under the
- *  "Finished Goods" category, so inventory has a single source of truth. */
-export interface InventoryItem {
-  name: string;
-  category: InventoryCategory;
-  /** finished juice is stocked per bottle size, so the same flavor holds one
-   *  row per size; undefined for everything else */
-  bottleSize?: BottleSize;
-  qty: number;
-  unit: string;
-  /** reorder threshold; qty at or below this is "low stock" */
-  reorder: number;
-  /** nominal full-stock level, used for the snapshot progress bar */
-  cap: number;
-  price: number;
-  /** ISO business date, yyyy-mm-dd */
-  updated: string;
-}
-
 export type BottleSize = "LARGE" | "SMALL";
 
 /** A raw material consumed by a batch beyond fruit, bottles and lids (§48.6). */
 export interface MaterialUsage {
-  /** matches InventoryItem.name */
+  /** the raw material's name */
   material: string;
   quantityUsed: number;
   /** denormalised from the inventory item so the row can render standalone */

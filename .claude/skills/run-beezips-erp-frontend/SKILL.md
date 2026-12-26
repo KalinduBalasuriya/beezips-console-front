@@ -124,10 +124,9 @@ npx eslint <the files you changed>       # lint just your files
 - **Hidden duplicate text.** Some titles, e.g. "Record distributor payment",
   also exist hidden earlier in the DOM. The driver's `wait:` only matches visible
   text, so in a custom script use `.locator("visible=true")`.
-- **Mock vs API data.** The dashboard greeting, "Recent bottle movements" and
-  the stock snapshot come from `data/mockData` (dated Sept 2026, user "Nayani").
-  Only RTK Query screens (`store/api/*`) show backend data. Don't treat the mock
-  figures as a bug.
+- **Mock vs API data.** Only the dashboard greeting (the name, date and
+  production text in the top bar, dated Sept 2026) is hard-coded. Everything
+  else shows backend data. Don't treat the greeting as a bug.
 - **A fake hydration error from screenshots.** Playwright hides the text cursor
   during a screenshot by changing input styles. A shot taken before React finishes
   hydrating then logs "A tree hydrated but some attributes … didn't match"
