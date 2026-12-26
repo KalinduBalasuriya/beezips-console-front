@@ -18,7 +18,7 @@ import DateRangeFilter from "../ui/DateRangeFilter";
 import PageHeader from "../ui/PageHeader";
 import { EmptyState, ErrorState, Skeleton } from "../ui/States";
 import FlavorQuantity from "./FlavorQuantity";
-import { BottlesStatementTable, PaymentsStatementTable } from "./StatementTables";
+import { BottlesStatementTable, FullStatementTable, PaymentsStatementTable } from "./StatementTables";
 
 interface DistributorSalesPageProps {
   /** the route segment: a database id, or a distributor's name from an older link */
@@ -38,16 +38,17 @@ interface Figure {
 const ALL_TIME: DateRange = { start: "", end: "" };
 
 /**
- * One distributor's statement, in two registers.
+ * One distributor's statement, whole or as either of its two registers.
  *
  * Stock leaves the factory unpaid: an issue puts bottles worth so much in the
  * distributor's hands, he sells them over the following days, and only then
  * comes back with money and whatever did not sell. So the two sides are kept
- * apart rather than netted into a single table.
+ * apart in their own registers.
  *
  * **Bottles** is the stock ledger — every issue and every return. **Payments**
  * is what he has handed over: money, and empty bottles bought back. One income
- * can appear in both, and both carry the running balance of the whole account.
+ * can appear in both. Neither carries a balance: each shows only part of what
+ * moves it. **Statement** shows every part, so it is the one that does.
  */
 export default function DistributorSalesPage({ segment }: DistributorSalesPageProps) {
   return /^\d+$/.test(segment) ? (
@@ -186,7 +187,7 @@ function paymentFigures({ totals: t }: DistributorStatementDto): Figure[] {
 }
 
 function DistributorStatement({ id }: { id: number }) {
-  const [view, setView] = useState<"bottles" | "payments">("bottles");
+  const [view, setView] = useState<"statement" | "bottles" | "payments">("statement");
   /* opens on month-to-date, as the other date-filtered pages do */
   const monthRange = useMemo(() => monthToDate(), []);
   const [range, setRange] = useState(monthRange);
@@ -215,6 +216,7 @@ function DistributorStatement({ id }: { id: number }) {
 
   const count = (n: number) => (statement ? ` (${n})` : "");
   const views: { value: typeof view; label: string }[] = [
+    { value: "statement", label: `Statement${count(statement?.entries.length ?? 0)}` },
     { value: "bottles", label: `Bottles${count(bottles.length)}` },
     { value: "payments", label: `Payments${count(payments.length)}` },
   ];
@@ -262,7 +264,7 @@ function DistributorStatement({ id }: { id: number }) {
           <div
             role="group"
             aria-label="Choose a register"
-            className="grid grid-cols-2 gap-1 p-1 mb-3 rounded-lg sm:inline-grid sm:mb-5"
+            className="grid grid-cols-3 gap-1 p-1 mb-3 rounded-lg sm:inline-grid sm:mb-5"
             style={{ background: C.surface, border: `1px solid ${C.line}` }}
           >
             {views.map((o) => {
@@ -273,7 +275,7 @@ function DistributorStatement({ id }: { id: number }) {
                   type="button"
                   onClick={() => setView(o.value)}
                   aria-pressed={active}
-                  className="rounded-md px-2 py-1 min-h-8 text-[12px] font-semibold leading-tight transition-colors sm:min-h-9 sm:px-3.5 sm:text-xs"
+                  className="rounded-md px-1 py-1 min-h-8 text-[12px] font-semibold leading-tight transition-colors sm:min-h-9 sm:px-3.5 sm:text-xs"
                   style={{
                     fontFamily: FONT_BODY,
                     background: active ? C.brand : "transparent",
@@ -288,6 +290,8 @@ function DistributorStatement({ id }: { id: number }) {
 
           {inverted ? (
             <EmptyState message="The From date must be on or before the To date." />
+          ) : statement && view === "statement" ? (
+            <FullStatementTable statement={statement} filtered={filtered} />
           ) : statement ? (
             <>
               <Summary

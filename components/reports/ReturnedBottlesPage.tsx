@@ -102,7 +102,7 @@ function NotesIcon({ row }: { row: ReturnedBottleRowDto }) {
   );
 }
 
-/** The four summary cards as one, so a phone isn't filled by them. */
+/** The summary as a single card, so a phone isn't filled by it. */
 function MobileSummary({ report, note }: { report: ReturnedBottlesReportDto; note?: string }) {
   const label = "text-[10px] font-medium uppercase tracking-wide";
   const size = (count: number, unit: string) => (
@@ -143,6 +143,41 @@ function MobileSummary({ report, note }: { report: ReturnedBottlesReportDto; not
           {note}
         </p>
       )}
+    </div>
+  );
+}
+
+/** The bottle counts in one card and their value in another, from sm up. */
+function DesktopSummary({ report, note }: { report: ReturnedBottlesReportDto; note?: string }) {
+  const figure = (label: string, value: string, extra?: string) => (
+    <div className="min-w-0">
+      <dt
+        className="text-xs font-medium uppercase tracking-wide"
+        style={{ fontFamily: FONT_BODY, color: C.ink600 }}
+      >
+        {label}
+      </dt>
+      <dd className="text-xl font-semibold mt-0.5" style={mono}>
+        {value}
+      </dd>
+      {extra && (
+        <dd className="text-[11px] mt-0.5" style={{ fontFamily: FONT_BODY, color: C.ink400 }}>
+          {extra}
+        </dd>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="hidden text-center sm:grid sm:grid-cols-2 sm:gap-4 sm:mb-6">
+      <dl className="grid grid-cols-3 items-center gap-4 rounded-2xl p-4" style={card}>
+        {figure("Large", fmtQty(report.largeBottles), "bottles")}
+        {figure("Small", fmtQty(report.smallBottles), "bottles")}
+        {figure("Total", fmtQty(report.totalBottles), "bottles")}
+      </dl>
+      <dl className="grid items-center rounded-2xl p-4" style={card}>
+        {figure("Value credited", money(report.totalValue), note)}
+      </dl>
     </div>
   );
 }
@@ -375,13 +410,6 @@ export default function ReturnedBottlesPage() {
   const current = Math.min(page, pageCount);
   const startIndex = (current - 1) * PAGE_SIZE;
 
-  const cards = report && [
-    { label: "Large bottles", value: fmtQty(report.largeBottles) },
-    { label: "Small bottles", value: fmtQty(report.smallBottles) },
-    { label: "Total bottles", value: fmtQty(report.totalBottles) },
-    { label: "Value credited", value: money(report.totalValue), note: VALUE_NOTE[condition] },
-  ];
-
   return (
     <div className="px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-7">
       <PageHeader
@@ -434,7 +462,7 @@ export default function ReturnedBottlesPage() {
 
       {inverted ? (
         <EmptyState message="The From date must be on or before the To date." />
-      ) : !report || !cards ? (
+      ) : !report ? (
         isError && !isFetching ? (
           <ErrorState
             message={getApiLoadErrorMessage(error, "Returned bottles could not be loaded.")}
@@ -453,26 +481,7 @@ export default function ReturnedBottlesPage() {
       ) : (
         <>
           <MobileSummary report={report} note={VALUE_NOTE[condition]} />
-          <dl className="hidden sm:grid sm:grid-cols-2 sm:gap-4 sm:mb-6 lg:grid-cols-4">
-            {cards.map((c) => (
-              <div key={c.label} className="rounded-2xl p-4" style={card}>
-                <dt
-                  className="text-xs font-medium uppercase tracking-wide"
-                  style={{ fontFamily: FONT_BODY, color: C.ink600 }}
-                >
-                  {c.label}
-                </dt>
-                <dd className="text-xl font-semibold mt-0.5" style={mono}>
-                  {c.value}
-                </dd>
-                {c.note && (
-                  <dd className="text-[11px] mt-0.5" style={{ fontFamily: FONT_BODY, color: C.ink400 }}>
-                    {c.note}
-                  </dd>
-                )}
-              </div>
-            ))}
-          </dl>
+          <DesktopSummary report={report} note={VALUE_NOTE[condition]} />
 
           {report.byFlavor.length > 0 && <FlavorTable report={report} />}
 
